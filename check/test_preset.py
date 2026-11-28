@@ -133,6 +133,7 @@ class PresetTest(unittest.TestCase):
             ("thread-id", {**VALID_PRESET, "settings": {"roles": {"builder": {"harness": "codex", "model": thread, "effort": "medium"}}}}, "thread", thread),
             ("local-path-unix", {**VALID_PRESET, "settings": {"roles": {"builder": {"harness": "codex", "model": "/home/example-user/.config", "effort": "medium"}}}}, "local path", "/home/example-user"),
             ("local-path-tilde", {**VALID_PRESET, "settings": {"roles": {"builder": {"harness": "codex", "model": "~/.claude-work", "effort": "medium"}}}}, "local path", "~/.claude-work"),
+            ("local-path-traversal", {**VALID_PRESET, "settings": {"roles": {"builder": {"harness": "codex", "model": "vendor/../secret", "effort": "medium"}}}}, "local path", "../secret"),
             ("local-path-windows", {**VALID_PRESET, "settings": {"roles": {"builder": {"harness": "codex", "model": "C:\\Users\\example\\work", "effort": "medium"}}}}, "local path", "C:\\Users"),
         ]
         for name, doc, reason, secret in cases:
