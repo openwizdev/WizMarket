@@ -734,6 +734,254 @@ class V2Index(Temp):
             self.assertNotIn("package", got[entry["id"]])
 
 
+V3 = FIXTURES / "v3"
+V3_POLICY = json.loads((V3 / "policy.json").read_text())
+V3_VALID = ["experimental-skill", "factory-preset", "listed-driver", "listed-no-reports", "listed-skill",
+            "listed-tie-a", "listed-tie-b", "shared-receipt", "unverified-driver", "verified-driver",
+            "verified-harness", "verified-skill", "verified-unpinned-driver"]
+SHARED = "receipts/shared-driver/shared/example.json"
+V3_BROKEN = {
+    "counts-negative": ("counts/listed-driver.json", '"installs" must be a whole number of at least 0'),
+    "experimental-driver": ("listings/experimental-skill.json", '"experimental" is only for a skill'),
+    "experimental-no-result": ("listings/experimental-skill.json", '"experimental" needs "gate_result"'),
+    "factory-missing-preset": ("listings/example-factory.json", 'a factory needs "preset"'),
+    "inline-counts": ("listings/listed-driver.json", '"counts" is not a listing field'),
+    "key-host-malformed": ("listings/verified-harness.json", '"key_host.origin" is not the shape'),
+    "key-host-without-package": ("listings/verified-harness.json", '"key_host" needs a package block'),
+    "listed-with-proof": ("listings/listed-driver.json", '"listed" has no proof'),
+    "listed-with-reason": ("listings/listed-driver.json", '"reason" is only for "unverified"'),
+    "missing-category": ("listings/listed-driver.json", 'missing field "category"'),
+    "multiple-categories": ("listings/listed-driver.json", '"category" must be exactly one of'),
+    "package-malformed": ("listings/listed-driver.json", '"package" must hold exactly'),
+    "package-wrong-category": ("listings/listed-driver.json", '"package" is only for a driver or harness'),
+    "preset-account-field": ("presets/example-factory.json", 'unknown field "account"'),
+    "preset-path-traversal": ("listings/example-factory.json", '"preset" must be "presets/example-factory.json"'),
+    "preset-wrong-category": ("listings/example-factory.json", '"preset" is only for a factory'),
+    "referral-insecure-url": ("listings/listed-driver.json", '"referral.url" must be an https:// URL'),
+    "referral-mislabelled": ("listings/listed-driver.json", '"referral.label" must be "referral"'),
+    "referral-multiline-vendor": ("listings/listed-driver.json", '"referral.vendor" must be one line'),
+    "shared-bad-check": (SHARED, '"checks[0]" must be'),
+    "shared-bad-id": (SHARED, '"factory_id" must be a random UUID version 4'),
+    "shared-extra-field": (SHARED, 'unknown field "machine"'),
+    "shared-missing-os": (SHARED, 'missing field "os_family"'),
+    "shared-repo-as-version": (SHARED, '"version_or_commit" must be'),
+    "unknown-category": ("listings/listed-driver.json", '"category" must be exactly one of'),
+    "unknown-status": ("listings/listed-driver.json", '"status" must be'),
+    "unverified-bad-date": ("listings/unverified-driver.json", '"since" must be a real date'),
+    "unverified-multiline-reason": ("listings/unverified-driver.json", '"reason" must be one line'),
+    "unverified-no-reason": ("listings/unverified-driver.json", '"unverified" needs "reason"'),
+    "unverified-no-since": ("listings/unverified-driver.json", '"unverified" needs "since"'),
+    "verified-no-receipt": ("listings/verified-pinned.json", '"verified" needs proof'),
+    "verified-shared-as-kit": ("listings/verified-pinned.json", '"proof.receipt" must be receipts/<id>/<date>-'),
+    "verified-unsupported-kind": ("listings/verified-skill.json", '"verified" is only for a driver, harness or skill'),
+    "verified-wrong-proof-kind": ("listings/verified-skill.json", "proof must hold exactly check, source"),
+}
+
+
+class V3Fixtures(unittest.TestCase):
+    def test_every_v3_fixture_is_in_a_table(self):
+        self.assertEqual(sorted(p.name for p in (V3 / "broken").iterdir()), sorted(V3_BROKEN))
+        self.assertEqual(sorted(p.name for p in (V3 / "valid").iterdir()), V3_VALID)
+
+    def test_valid_v3_fixtures_are_accepted(self):
+        for name in V3_VALID:
+            with self.subTest(name):
+                result = run("check", cwd=V3 / "valid" / name)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"^check: ok, \d+ listings and \d+ receipts checked\n$")
+
+    def test_each_v3_refusal_has_one_reason_line(self):
+        for name, (path, reason) in V3_BROKEN.items():
+            with self.subTest(name):
+                result = run("check", cwd=V3 / "broken" / name)
+                lines = failures(result)
+                self.assertEqual((result.returncode, result.stderr, len(lines)), (1, "", 1), result.stdout)
+                self.assertTrue(lines[0].startswith(path + ": "), lines)
+                self.assertIn(reason, lines[0])
+                self.assertIn("; fix: ", lines[0])
+
+
+class V3Rules(Temp):
+    def refused(self, reg, path, reason):
+        lines = failures(run("check", cwd=reg))
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith(path + ": ") and reason in lines[0] and "; fix: " in lines[0], lines)
+
+    def edited(self, folder, listing, change):
+        reg = self.registry(folder, commit=False)
+        edit_json(reg / "listings" / f"{listing}.json", change)
+        return reg
+
+    def test_every_category_lists_and_the_category_alone_picks_the_proof(self):
+        for category in ("driver", "harness", "agent-cloud", "compute", "ci", "model-provider", "skill", "loop",
+                         "plugin", "tool"):
+            with self.subTest(category):
+                reg = self.edited("v3/valid/listed-skill", "listed-skill", lambda d: d.update(category=category))
+                self.assertEqual(run("check", cwd=reg).returncode, 0)
+                shutil.rmtree(reg)
+        reg = self.edited("v3/valid/verified-skill", "verified-skill", lambda d: d.update(tags=["driver"]))
+        self.assertEqual(run("check", cwd=reg).returncode, 0)
+        shutil.rmtree(reg)
+        reg = self.edited("v3/valid/verified-skill", "verified-skill", lambda d: d.update(category="agent-cloud"))
+        self.refused(reg, "listings/verified-skill.json", '"verified" is only for a driver, harness or skill')
+
+    def test_status_fields_belong_to_their_status(self):
+        cases = {
+            "unverified keeps no proof": ("v3/valid/unverified-driver", "unverified-driver",
+                                          lambda d: d.update(proof={"receipt": "receipts/x/2026-11-01-aaaaaaaaaaaa.txt"}),
+                                          '"unverified" has no proof'),
+            "since only when unverified": ("v3/valid/listed-skill", "listed-skill",
+                                           lambda d: d.update(since="2026-11-02"), '"since" is only for "unverified"'),
+            "gate result only when experimental": ("v3/valid/listed-skill", "listed-skill",
+                                                   lambda d: d.update(gate_result="Result: pass"),
+                                                   '"gate_result" is only for "experimental"'),
+            "gate result is one line": ("v3/valid/experimental-skill", "experimental-skill",
+                                        lambda d: d.update(gate_result="one\ntwo"), '"gate_result" must be one line'),
+            "unverified fits any category": ("v3/valid/listed-skill", "listed-skill",
+                                                 lambda d: d.update(status="unverified", reason="no current receipt",
+                                                                    since="2026-11-02", category="tool"), None),
+        }
+        for name, (folder, listing, change, reason) in cases.items():
+            with self.subTest(name):
+                reg = self.edited(folder, listing, change)
+                if reason is None:
+                    self.assertEqual(run("check", cwd=reg).returncode, 0)
+                else:
+                    self.refused(reg, f"listings/{listing}.json", reason)
+                shutil.rmtree(reg)
+
+    def test_a_verified_driver_needs_its_own_passing_receipt_bound_to_its_pin(self):
+        receipt = "receipts/verified-pinned/2026-11-01-aaaaaaaaaaaa.txt"
+        asset = V3_POLICY["asset_binding"]["broken"]["asset_url"]
+        commit = V3_POLICY["receipt_binding"]["broken"]["driver"].split("@")[1]
+        cases = {
+            "asset_binding": (lambda reg: edit_json(reg / "listings/verified-pinned.json",
+                                                    lambda d: d["package"].update(asset_url=asset)),
+                              "listings/verified-pinned.json", "not a release asset of the listed repository"),
+            "receipt_binding": (lambda reg: edit_json(reg / "listings/verified-pinned.json",
+                                                      lambda d: d["package"].update(commit=commit)),
+                                "listings/verified-pinned.json", 'the receipt\'s "# driver:" line must name'),
+            "kit_receipt_result": (lambda reg: (reg / receipt).write_text((reg / receipt).read_text().replace(
+                                       "Result: 5 of 5 pass", V3_POLICY["kit_receipt_result"]["broken"]["result_line"])),
+                                   receipt, "line 14 must be"),
+            "receipt is there": (lambda reg: (reg / receipt).unlink(), "listings/verified-pinned.json", "is not there"),
+        }
+        for name, (change, path, reason) in cases.items():
+            with self.subTest(name):
+                reg = self.registry("v3/valid/verified-driver", commit=False)
+                self.assertEqual(run("check", cwd=reg).returncode, 0)
+                change(reg)
+                self.refused(reg, path, reason)
+                shutil.rmtree(reg)
+
+    def test_shared_receipts_sit_under_their_listing_and_hold_only_public_results(self):
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        moved = reg / V3_POLICY["shared_receipt_location"]["broken"]["path"]
+        moved.parent.mkdir(parents=True)
+        (reg / SHARED).rename(moved)
+        self.refused(reg, "receipts/other-driver/shared/example.json", '"listing_id" must be "other-driver"')
+        shutil.rmtree(reg)
+        for checks in (V3_POLICY["shared_receipt_privacy"]["broken"]["checks"], ["pass page: https://example.com/a"],
+                       ["fail stop: left /srv/run behind"]):
+            with self.subTest(checks):
+                reg = self.registry("v3/valid/shared-receipt", commit=False)
+                edit_json(reg / SHARED, lambda d: d.update(checks=checks))
+                self.refused(reg, SHARED, '"checks[0]" must hold no email, URL, path or repository')
+                shutil.rmtree(reg)
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        (reg / SHARED).rename(reg / "receipts/shared-driver/shared/Example Report.json")
+        self.refused(reg, "receipts/shared-driver/shared/<hidden name>", "is not at receipts/<id>/shared/<report>.json")
+
+    def test_the_factory_id_is_the_one_uuid_a_shared_receipt_may_hold(self):
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        factory = json.loads((reg / SHARED).read_text())["factory_id"]
+        self.assertEqual(run("check", cwd=reg).returncode, 0)
+        self.assertRegex(factory, r"^[0-9a-f]{8}-[0-9a-f]{4}-4")
+        edit_json(reg / SHARED, lambda d: d.update(checks=["pass version: 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"]))
+        self.refused(reg, SHARED, "looks like a private id")
+
+    def test_counts_and_presets_belong_to_a_v3_listing(self):
+        reg = self.registry("v3/valid/listed-driver", "valid/listed-available", commit=False)
+        shutil.copy(reg / "counts/listed-driver.json", reg / "counts/example-tool.json")
+        self.refused(reg, "counts/example-tool.json", "needs a v3 listings/example-tool.json")
+        shutil.rmtree(reg)
+        reg = self.registry("v3/valid/factory-preset", commit=False)
+        shutil.copy(reg / "presets/example-factory.json", reg / "presets/stray-factory.json")
+        self.refused(reg, "presets/stray-factory.json", "needs a v3 listings/stray-factory.json")
+        shutil.rmtree(reg)
+        broken = V3_POLICY["preset_binding"]["broken"]["preset"]
+        reg = self.edited("v3/valid/factory-preset", "example-factory", lambda d: d.update(preset=broken))
+        self.refused(reg, "listings/example-factory.json", '"preset" must be "presets/example-factory.json"')
+        shutil.rmtree(reg)
+        reg = self.registry("v3/valid/factory-preset", commit=False)
+        (reg / "presets/example-factory.json").unlink()
+        self.refused(reg, "listings/example-factory.json", "presets/example-factory.json, which is not there")
+        for drivers in (["preset-driver", "preset-driver"], ["Preset_Driver"], "preset-driver"):
+            with self.subTest(drivers=drivers):
+                self.write(reg / "presets/example-factory.json", json.dumps({"drivers": drivers}))
+                self.refused(reg, "presets/example-factory.json", '"drivers" must be a list of distinct listing ids')
+
+    def test_a_wrong_value_type_in_a_v3_document_gets_its_file_and_fix_never_a_traceback(self):
+        values = [5, -1, None, True, "text", [], {}, [5], {"a": 1}, 1.5]
+        targets = [("v3/valid/listed-driver", "listings/listed-driver.json", field)
+                   for field in ("category", "status", "reason", "since", "gate_result", "referral", "preset")]
+        targets += [("v3/valid/listed-driver", "counts/listed-driver.json", field)
+                    for field in ("installs", "checks_passed", "factories", "updated")]
+        targets += [("v3/valid/shared-receipt", SHARED, field) for field in ("listing_id", "checks", "factory_id")]
+        targets += [("v3/valid/factory-preset", "presets/example-factory.json", field) for field in ("drivers", "settings")]
+        for folder, path, field in targets:
+            for value in values:
+                with self.subTest(path=path, field=field, value=value):
+                    reg = self.registry(folder, commit=False)
+                    edit_json(reg / path, lambda d: d.update({field: value}))
+                    result = run("check", cwd=reg)
+                    self.assertEqual(result.stderr, "")
+                    if result.returncode:
+                        self.assertTrue(all("; fix: " in line for line in failures(result)), result.stdout)
+                    shutil.rmtree(reg)
+        for path, text in (("counts/listed-driver.json", "[]"), ("presets/example-factory.json", "5")):
+            reg = self.registry("v3/valid/listed-driver", "v3/valid/factory-preset", commit=False)
+            (reg / path).write_text(text)
+            self.refused(reg, path, "must be one JSON object")
+            shutil.rmtree(reg)
+
+
+def without_rank(index_text):
+    index = json.loads(index_text)
+    for entry in index["listings"]:
+        entry.pop("rank", None)
+        entry.pop("success_rate", None)
+    return json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+class V3Index(Temp):
+    def test_v3_index_is_the_contract_example_before_ranking(self):
+        fixture = (V3 / "index.json").read_text()
+        self.assertEqual(json.dumps(json.loads(fixture), indent=2, sort_keys=True) + "\n", fixture)
+        reg = self.registry(*(f"v3/valid/{name}" for name in V3_VALID))
+        result = run("index", cwd=reg)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        head = git(reg, "rev-parse", "HEAD")
+        self.assertEqual(result.stdout.replace(head, SYNTHETIC_COMMIT), without_rank(fixture))
+        entries = {entry["id"]: entry for entry in json.loads(result.stdout)["listings"]}
+        self.assertEqual({key: entries["unverified-driver"][key] for key in ("status", "reason", "since")},
+                         {"status": "unverified", "reason": "no current receipt", "since": "2026-11-02"})
+        self.assertEqual(entries["listed-driver"]["referral"]["label"], V3_POLICY["referral_display"]["valid"]["shown_label"])
+        self.assertFalse([e["id"] for e in entries.values() if {"rank", "success_rate"} & set(e)])
+
+    def test_v1_entries_beside_v3_are_byte_identical(self):
+        reg = self.registry(*(f"valid/{p.name}" for p in (FIXTURES / "valid").iterdir()),
+                            *(f"v3/valid/{name}" for name in V3_VALID))
+        result = run("index", cwd=reg)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        head = git(reg, "rev-parse", "HEAD")
+        got = {entry["id"]: entry for entry in json.loads(result.stdout.replace(head, SYNTHETIC_COMMIT))["listings"]}
+        for fixture in (FIXTURES / "index.json", V3 / "index.json"):
+            for entry in json.loads(without_rank(fixture.read_text()))["listings"]:
+                self.assertEqual(got.pop(entry["id"]), entry)
+        self.assertEqual(got, {})
+
+
 def workflow_steps():
     """Each job's steps as (name, run) from check.yml, read by indentation: enough for this one file."""
     jobs, job, step, block = {}, None, None, None
