@@ -53,6 +53,8 @@ From the repository root, run the tests with Python's `jsonschema` and OpenSSH a
 python3 -I fixtures/trust/test_trust.py -v
 ```
 
+With the schema absent, the fixture test fails at its assertion, `the trust v1 schema is missing`.
+
 The test selects the schema root for trust files and the appropriate `$defs`
 entry for approvals and profiles. “Valid” means structurally valid, including
 examples that report failing scans or reviews. The checksum and detached

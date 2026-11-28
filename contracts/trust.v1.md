@@ -69,6 +69,24 @@ printf '%s' "$sha256" | ssh-keygen -Y verify -n openwiz.trust.v1 -I "$publisher"
 See [the fixture proof](../fixtures/trust/README.md) for an offline example
 using the synthetic artifact, public key and detached signature.
 
+### Listing status and publisher identity
+
+The listing contracts define `verified` by its tags. The install gate checks
+the trust file independently of that status.
+
+| Listing tags | What the listing proof establishes | Binding |
+| --- | --- | --- |
+| `skill` | The declared command exited zero in WizMarket CI. The command's assertions are chosen by the submitter. | `proof.source` pins the repository and commit the command ran against. The same package source must agree with the trust file. |
+| `driver` or `harness` | The registry accepted a kit receipt in the required format. | The receipt names the listing and the tested driver commit. For a pinned package, listing v2 also checks the package and kit commits against the listing. The receipt's `run by` is self-reported. |
+| Both proof kinds | Both listing proofs are required. | Each proof keeps its own binding. |
+| No proof-bearing tag | The listing stays `listed`. | There is no listing proof. |
+
+The signed package digest binds the exact bytes to a signing key published
+by the matching listing publisher's GitHub account. The pull request author,
+source repository owner, receipt runner and reviewing agent are distinct roles.
+The package signature supplies publisher evidence. Receipt authorship,
+review provenance and the scope of a skill check need their own evidence.
+
 ### Scan report and review
 
 Each scan has a name expressed as its map key. The six baseline names are

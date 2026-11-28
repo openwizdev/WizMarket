@@ -14,16 +14,6 @@ SCHEMA = FIXTURES.parents[1] / "schema" / "trust.v1.json"
 
 
 class TrustFixtures(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-        Draft202012Validator.check_schema(schema)
-        cls.validators = {
-            "trust": Draft202012Validator(schema),
-            "approval": cls.definition_validator(schema, "installApproval"),
-            "profile": cls.definition_validator(schema, "sandboxProfile"),
-        }
-
     @staticmethod
     def definition_validator(schema, name):
         return Draft202012Validator(
@@ -32,9 +22,17 @@ class TrustFixtures(unittest.TestCase):
         )
 
     def test_schema_accepts_valid_and_refuses_broken_fixtures(self):
+        self.assertTrue(SCHEMA.is_file(), "the trust v1 schema is missing")
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+        validators = {
+            "trust": Draft202012Validator(schema),
+            "approval": self.definition_validator(schema, "installApproval"),
+            "profile": self.definition_validator(schema, "sandboxProfile"),
+        }
         index = (FIXTURES / "README.md").read_text(encoding="utf-8")
         total = 0
-        for kind, validator in self.validators.items():
+        for kind, validator in validators.items():
             for outcome in ("valid", "broken"):
                 cases = sorted((FIXTURES / outcome / kind).glob("*.json"))
                 self.assertTrue(cases, f"no {outcome} {kind} fixtures")
