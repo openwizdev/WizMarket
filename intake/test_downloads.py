@@ -10,7 +10,7 @@ from downloads import total_downloads
 
 class DownloadTotals(unittest.TestCase):
     def test_empty_and_zero_download_snapshots(self):
-        # comment-ok: catches: a missing or zero download count producing a nonzero total.
+        # comment-ok: catches: an empty snapshot or zero downloads producing a nonzero total.
         self.assertEqual(total_downloads([]), 0)
         self.assertEqual(total_downloads([{"id": 1, "download_count": 0}]), 0)
 
