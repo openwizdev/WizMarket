@@ -1037,7 +1037,7 @@
     "name": "GitHub Models (models.github.ai)",
     "vendor": "GitHub (Microsoft)",
     "category": "router-gateway",
-    "official_url": "https://github.com/marketplace/models",
+    "official_url": "https://github.blog/changelog/2026-07-01-github-models-is-being-fully-retired-on-july-30-2026/",
     "what_it_is": "GitHub's former hosted model catalog and prototyping inference API (`models.github.ai`), officially retired on July 30, 2026.",
     "status": "discontinued",
     "open_source": "no (retired proprietary service)",
@@ -1050,7 +1050,7 @@
     "fit_score": 1,
     "fit_reason": "Retired on 2026-07-30; documented so WizMarket does not build an adapter for a dead service.",
     "sources": [
-      "https://github.com/marketplace/models"
+      "https://github.blog/changelog/2026-07-01-github-models-is-being-fully-retired-on-july-30-2026/"
     ]
   },
   {
