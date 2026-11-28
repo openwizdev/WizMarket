@@ -7,7 +7,7 @@
     "sdk"
   ],
   "url": "https://github.com/openai/openai-agents-python",
-  "plugs_into": "An agent CLI you run yourself",
+  "plugs_into": "A Python application that runs agents",
   "publisher": "openwizdev",
   "stage": "available",
   "links": [

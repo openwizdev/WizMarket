@@ -16,8 +16,8 @@
       "url": "https://github.com/openai/codex-universal"
     },
     {
-      "label": "Licence: other",
-      "url": "https://github.com/openai/codex-universal/blob/main/LICENSES"
+      "label": "Licence: MIT",
+      "url": "https://github.com/openai/codex-universal/blob/main/LICENSES/LICENSE"
     }
   ],
   "status": "listed"

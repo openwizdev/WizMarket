@@ -51,8 +51,8 @@
     "source_url": "https://github.com/openai/codex-universal",
     "url": "https://github.com/openai/codex-universal",
     "source_description": "Base docker image used in Codex environments",
-    "licence": "other",
-    "licence_url": "https://github.com/openai/codex-universal/blob/main/LICENSES",
+    "licence": "MIT",
+    "licence_url": "https://github.com/openai/codex-universal/blob/main/LICENSES/LICENSE",
     "fetched": "2026-11-25"
   },
   "container-use": {

@@ -52,12 +52,16 @@ def words(text):
     return text.lower().translate(table).split()
 
 
+MARKETING_WORDS = {phrase: words(phrase) for phrase in MARKETING}
+
+
 def summary_problem(summary, source_description):
     """Why a summary is refused, or None: the length and one-line rule, no marketing words, and no copying."""
     if not (isinstance(summary, str) and LINE.fullmatch(summary) and len(summary) <= 140):
         return "must be one line of at most 140 characters"
     mine = words(summary)
-    hype = sorted(set(mine) & set(MARKETING))
+    hype = sorted(phrase for phrase, tokens in MARKETING_WORDS.items()
+                  if any(mine[i:i + len(tokens)] == tokens for i in range(len(mine) - len(tokens) + 1)))
     if hype:
         return f"uses marketing words: {', '.join(hype)}"
     theirs = words(source_description or "")
@@ -170,12 +174,18 @@ def run_source(name, catalog, entries, out, base=HERE, today=None, resolves=None
         listing_id = entry["id"]
         ours = listing_id in mine and listing_id in listings
         if not ours:
-            if key in taken_urls:
-                counts["duplicate"] += 1
-                continue
-            if listing_id in listings or listing_id in owned_elsewhere:
-                suffix = f"-{owner_of(entry)}"
-                listing_id = (entry["id"][:40 - len(suffix)].rstrip("-") + suffix)
+            suffix = f"-{owner_of(entry)}"
+            suffixed_id = listing_id[:40 - len(suffix)].rstrip("-") + suffix
+            existing_id = taken_urls.get(key)
+            if existing_id is not None:
+                if (existing_id != suffixed_id or suffixed_id not in listings or suffixed_id not in mine
+                        or norm_url(mine[suffixed_id]["url"]) != key
+                        or PUBLIC not in listings[suffixed_id].get("tags", [])):
+                    counts["duplicate"] += 1
+                    continue
+                listing_id, ours = suffixed_id, True
+            elif listing_id in listings or listing_id in owned_elsewhere:
+                listing_id = suffixed_id
                 entry = {**entry, "id": listing_id}
                 if listing_id in listings or listing_id in owned_elsewhere or entry_problem(entry):
                     counts["duplicate"] += 1

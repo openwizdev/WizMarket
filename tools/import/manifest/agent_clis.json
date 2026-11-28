@@ -215,14 +215,6 @@
     "licence_url": "https://github.com/humanlayer/humanlayer/blob/main/LICENSE",
     "fetched": "2026-11-25"
   },
-  "iflow-cli": {
-    "source_url": "https://github.com/iflow-ai/iflow-cli",
-    "url": "https://github.com/iflow-ai/iflow-cli",
-    "source_description": "iFlow cli is a comprehensive command-line intelligence that embeds in your terminal, analyzes your repositories, does coding tasks, interprets your needs across contexts, and boosts efficiency by performing tasks from simple file operations to complex workflow automation.",
-    "licence": "not stated",
-    "licence_url": "https://github.com/iflow-ai/iflow-cli",
-    "fetched": "2026-11-25"
-  },
   "ironclaw": {
     "source_url": "https://github.com/nearai/ironclaw",
     "url": "https://github.com/nearai/ironclaw",
@@ -341,14 +333,6 @@
     "source_description": "Open source AI coding agent. Designed for large projects and real world tasks.",
     "licence": "MIT",
     "licence_url": "https://github.com/plandex-ai/plandex/blob/main/LICENSE",
-    "fetched": "2026-11-25"
-  },
-  "qodo-command": {
-    "source_url": "https://github.com/qodo-ai/command",
-    "url": "https://github.com/qodo-ai/command",
-    "source_description": "The Qodo Gen CLI lets you interact with the Qodo platform from your terminal for automation, advanced AI workflows, or CI/CD integration.",
-    "licence": "other",
-    "licence_url": "https://github.com/qodo-ai/command/blob/main/LICENSE.md",
     "fetched": "2026-11-25"
   },
   "ra-aid": {

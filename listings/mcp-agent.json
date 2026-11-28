@@ -8,7 +8,7 @@
     "mcp"
   ],
   "url": "https://github.com/lastmile-ai/mcp-agent",
-  "plugs_into": "An agent CLI you run yourself",
+  "plugs_into": "A Python application that runs agents",
   "publisher": "openwizdev",
   "stage": "available",
   "links": [

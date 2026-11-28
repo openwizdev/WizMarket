@@ -3,6 +3,9 @@ import fetching
 
 NAME = "GitHub public repositories"
 PLUGS_INTO = "A machine your agents run on"
+LICENCE_OVERRIDES = {
+    "openai/codex-universal": ("MIT", "https://github.com/openai/codex-universal/blob/main/LICENSES/LICENSE"),
+}
 
 # (id, display name, GitHub owner/repo, extra topical tags)
 REPOS = [
@@ -48,13 +51,14 @@ def fetch():
         info = facts.get(full_name)
         if not info:
             continue
+        licence, licence_url = LICENCE_OVERRIDES.get(full_name, (info["licence"], info["licence_url"]))
         entries.append({
             "id": listing_id,
             "name": name,
             "source_description": info["description"],
             "url": info["url"],
-            "licence": info["licence"],
-            "licence_url": info["licence_url"],
+            "licence": licence,
+            "licence_url": licence_url,
             "source_url": info["url"],
             "tags": ["sandbox-host", *extra_tags],
             "plugs_into": PLUGS_INTO,

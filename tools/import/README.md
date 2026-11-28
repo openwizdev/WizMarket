@@ -25,7 +25,7 @@ python3 -I tools/import/run.py count
 python3 -I -m unittest discover -s tools/import -p 'test_*.py'
 ```
 
-Set `GITHUB_TOKEN` or `GH_TOKEN` (e.g. `GH_TOKEN=$(gh auth token)`) when fetching GitHub-backed sources to use batched GraphQL reads and stay within GitHub's rate limits.
+Set `GITHUB_TOKEN` or `GH_TOKEN` (e.g. `GH_TOKEN=$(gh auth token)`) when fetching GitHub-backed sources to use batched GraphQL reads and stay within GitHub's rate limits. If a batch fails or returns partial metadata, the fetch stops before writing listings. A repository that GitHub identifies as missing is skipped.
 
 ## Conventions
 
@@ -34,7 +34,7 @@ Every imported listing written to `listings/<id>.json` follows `contracts/listin
 - `publisher`: `"openwizdev"` (OpenWiz listed it; never impersonate a maintainer).
 - `status`: `"listed"` (never `"verified"`). `stage`: `"available"`. No `login`, no `proof`.
 - `tags`: always starts with `"public-source"`, plus at least one kind tag (`coding-agent-cli`, `sandbox-host`, `ci`, `billing`, `skill`, `skill-collection`, `mcp-server`) and at most a few topical tags (max 8 total). Never `"driver"` or `"harness"`.
-- `summary`: one line, at most 140 characters, written in our own words from the source. `--check-summaries` refuses summaries equal to the source description, sharing a run of 5+ consecutive words with it (case-insensitive, punctuation stripped), or using hype/marketing words.
+- `summary`: one line, at most 140 characters, written in our own words from the source. `--check-summaries` refuses summaries equal to the source description, sharing a run of 5+ consecutive words with it (case-insensitive, punctuation stripped), or using hype/marketing words or phrases.
 - `links` (in order):
   1. `{"label": "Listed from public source, unverified: <catalog name>", "url": "<source entry URL>"}`
   2. `{"label": "Licence: <SPDX id, 'other', or 'not stated'>", "url": "<licence file URL or repository URL>"}`

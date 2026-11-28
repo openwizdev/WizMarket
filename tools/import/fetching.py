@@ -37,7 +37,7 @@ def _licence_file(entries):
     for item in entries or ():
         name = item.get("name", "")
         low = name.lower()
-        if low.startswith(("license", "licence", "copying")):
+        if item.get("type") == "blob" and low.startswith(("license", "licence", "copying")):
             return name
     return None
 
@@ -62,15 +62,22 @@ def repos(full_names, batch=25):
                 f'r{idx}: repository(owner: {json.dumps(owner)}, name: {json.dumps(repo_name)}) {{ '
                 f'nameWithOwner url description isPrivate isArchived isDisabled isFork pushedAt stargazerCount '
                 f'defaultBranchRef {{ name }} licenseInfo {{ spdxId }} '
-                f'root: object(expression: "HEAD:") {{ ... on Tree {{ entries {{ name }} }} }} }}'
+                f'root: object(expression: "HEAD:") {{ ... on Tree {{ entries {{ name type }} }} }} }}'
             )
         body = json.dumps({"query": "query { " + " ".join(parts) + " }"}).encode("utf-8")
         request = urllib.request.Request("https://api.github.com/graphql", data=body, headers=headers, method="POST")
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             payload = json.loads(response.read())
-        data = payload.get("data") or {}
+        data = payload.get("data")
+        aliases = {f"r{i}" for i in range(len(chunk))}
+        if not isinstance(data, dict) or data.keys() != aliases:
+            raise RuntimeError("GitHub GraphQL repository lookup failed")
+        missing_paths = [[alias] for alias in aliases if data[alias] is None]
+        if any(error.get("type") != "NOT_FOUND" or error.get("path") not in missing_paths
+               for error in payload.get("errors", [])):
+            raise RuntimeError("GitHub GraphQL repository lookup failed")
         for idx, name in enumerate(chunk):
-            item = data.get(f"r{idx}")
+            item = data[f"r{idx}"]
             if not item or item.get("isPrivate") or item.get("isArchived") or item.get("isDisabled"):
                 out[name] = None
                 continue

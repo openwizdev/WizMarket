@@ -7,7 +7,7 @@
     "observability"
   ],
   "url": "https://github.com/AgentOps-AI/agentops",
-  "plugs_into": "An agent CLI you run yourself",
+  "plugs_into": "An agent application that sends traces",
   "publisher": "openwizdev",
   "stage": "available",
   "links": [

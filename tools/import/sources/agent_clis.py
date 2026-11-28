@@ -21,10 +21,8 @@ REPOS = [
     ("letta-code", "Letta Code", "letta-ai/letta-code", ["terminal"]),
     ("kode-cli", "Kode CLI", "shareAI-lab/Kode-CLI", ["terminal"]),
     ("nanocoder", "Nanocoder", "Nano-Collective/nanocoder", ["terminal"]),
-    ("iflow-cli", "iFlow CLI", "iflow-ai/iflow-cli", ["terminal"]),
     ("every-code", "Every Code", "just-every/code", ["terminal"]),
     ("claude-squad", "Claude Squad", "smtg-ai/claude-squad", ["terminal", "tmux"]),
-    ("qodo-command", "Qodo Command", "qodo-ai/command", ["terminal"]),
     ("grok-cli", "Grok CLI", "superagent-ai/grok-cli", ["terminal"]),
     ("ra-aid", "RA.Aid", "ai-christianson/RA.Aid", ["terminal"]),
     ("octofriend", "Octofriend", "synthetic-lab/octofriend", ["terminal"]),
@@ -56,7 +54,6 @@ REPOS = [
     ("agentops", "AgentOps", "AgentOps-AI/agentops", ["observability"]),
     ("aichat", "AIChat", "sigoden/aichat", ["terminal"]),
     ("llm-cli", "LLM", "simonw/llm", ["terminal"]),
-    ("mods", "Mods", "charmbracelet/mods", ["terminal"]),
     ("shell-gpt", "ShellGPT", "TheR1D/shell_gpt", ["terminal"]),
 ]
 
@@ -68,6 +65,11 @@ def fetch():
         info = facts.get(full_name)
         if not info:
             continue
+        plugs_into = PLUGS_INTO
+        if "sdk" in extra_tags:
+            plugs_into = "A Python application that runs agents"
+        elif "observability" in extra_tags:
+            plugs_into = "An agent application that sends traces"
         entries.append({
             "id": listing_id,
             "name": name,
@@ -77,6 +79,6 @@ def fetch():
             "licence_url": info["licence_url"],
             "source_url": info["url"],
             "tags": ["coding-agent-cli", *extra_tags],
-            "plugs_into": PLUGS_INTO,
+            "plugs_into": plugs_into,
         })
     return entries
