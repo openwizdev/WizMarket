@@ -1,5 +1,3 @@
-"""Unit tests for the read-only legacy listing tag classifier."""
-
 import builtins
 import itertools
 import os

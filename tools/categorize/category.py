@@ -1,15 +1,30 @@
-"""Read-only classifier mapping legacy WizMarket listing tags to v3 categories."""
-
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
-CATEGORIES: frozenset[str] = frozenset()
-TAG_ALIASES: MappingProxyType[str, str] = MappingProxyType({})
+CATEGORIES: frozenset[str] = frozenset({
+    "driver",
+    "harness",
+    "agent-cloud",
+    "compute",
+    "ci",
+    "model-provider",
+    "skill",
+    "loop",
+    "plugin",
+    "tool",
+    "factory",
+})
+
+TAG_ALIASES: MappingProxyType[str, str] = MappingProxyType({
+    "mcp-server": "tool",
+    "skill-pack": "skill",
+    "wizskills": "skill",
+    "wizloops": "loop",
+    "wizplugins": "plugin",
+})
 
 
 class CategoryError(ValueError):
-    """Diagnostic raised when legacy tags cannot map to a single v3 category."""
-
     def __init__(
         self,
         kind: str,
@@ -24,8 +39,6 @@ class CategoryError(ValueError):
 
 
 class UnknownCategoryError(CategoryError):
-    """Raised when tags match no v3 category."""
-
     def __init__(self) -> None:
         super().__init__(
             kind="unknown",
@@ -36,8 +49,6 @@ class UnknownCategoryError(CategoryError):
 
 
 class AmbiguousCategoryError(CategoryError):
-    """Raised when tags match more than one v3 category."""
-
     def __init__(
         self,
         candidates: Iterable[str],
@@ -57,4 +68,27 @@ class AmbiguousCategoryError(CategoryError):
 
 
 def category_for_tags(tags: Iterable[str]) -> str:
-    return ""
+    if isinstance(tags, (str, bytes, bytearray, Mapping)):
+        raise TypeError("tags must be an iterable of tag strings")
+    try:
+        items = tuple(tags)
+    except TypeError as exc:
+        raise TypeError("tags must be an iterable of tag strings") from exc
+    if not all(isinstance(tag, str) for tag in items):
+        raise TypeError("each tag must be a string")
+
+    candidates: set[str] = set()
+    matched_tags: set[str] = set()
+    for tag in items:
+        if tag in CATEGORIES:
+            candidates.add(tag)
+            matched_tags.add(tag)
+        elif tag in TAG_ALIASES:
+            candidates.add(TAG_ALIASES[tag])
+            matched_tags.add(tag)
+
+    if not candidates:
+        raise UnknownCategoryError()
+    if len(candidates) > 1:
+        raise AmbiguousCategoryError(candidates, matched_tags)
+    return next(iter(candidates))
