@@ -9,8 +9,8 @@
     "open_source": "partial (actions/runner is MIT; GitHub Actions control plane is proprietary)",
     "programmable_control": "Start: `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches` or `gh workflow run <workflow> --ref <branch>`; Check: `GET /repos/{owner}/{repo}/actions/runs/{run_id}`, `GET /repos/{owner}/{repo}/commits/{ref}/check-runs`, or `gh run view <id> --json status,conclusion` / `gh pr checks <pr> --watch`; Stop: `POST /repos/{owner}/{repo}/actions/runs/{run_id}/cancel` or `gh run cancel <id>`. Docs: https://docs.github.com/en/rest/actions/workflow-runs",
     "auth_method": "GitHub PAT (fine-grained or classic), GitHub App installation token, OAuth (`gh auth login`), or workflow `GITHUB_TOKEN`",
-    "usage_or_limits": "REST API: `GET /organizations/{org}/settings/billing/actions`, `GET /users/{username}/settings/billing/actions`, `GET /repos/{owner}/{repo}/settings/billing/actions`, plus shared storage endpoint `/settings/billing/shared-storage`. Docs: https://docs.github.com/en/rest/billing/billing",
-    "pricing_model": "Freemium; public repos free; private repos get 2,000 Linux min/mo and 500 MB storage free; Team $4/user/mo (3,000 min), Enterprise $21/user/mo (50,000 min); overage $0.006/min Linux 2-core, $0.010/min Windows, $0.062/min macOS",
+    "usage_or_limits": "Enhanced billing REST API: `GET /organizations/{org}/settings/billing/usage` or `GET /users/{username}/settings/billing/usage`. Reports include Actions usage by SKU and repository. Docs: https://docs.github.com/en/rest/billing/usage",
+    "pricing_model": "Standard hosted runners in public repos and self-hosted runners are free. For private repos, monthly included compute is $12 on Free (with 500 MB artifact storage), $18 on Team, and $300 on Enterprise Cloud. Standard hosted rates: $0.006/min Linux x64 2-core, $0.010/min Windows 2-core, $0.062/min macOS.",
     "os_platforms": "Linux (x64, ARM64), Windows (x64, ARM64), macOS (Apple Silicon); self-hosted on any OS",
     "openwiz_plug_in": "CI",
     "fit_score": 5,
@@ -18,7 +18,8 @@
     "sources": [
       "https://docs.github.com/en/actions",
       "https://docs.github.com/en/rest/actions/workflow-runs",
-      "https://docs.github.com/en/rest/billing/billing",
+      "https://docs.github.com/en/rest/billing/usage",
+      "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
       "https://github.com/actions/runner"
     ]
   },
@@ -1038,7 +1039,7 @@
     "status": "active",
     "open_source": "yes (Apache-2.0)",
     "programmable_control": "Start: `argo submit <file.yaml>` or `POST /api/v1/workflows/{namespace}`; Check: `argo get <name>` / `argo logs <name>` or `GET /api/v1/workflows/{namespace}/{name}`; Stop: `argo stop <name>` / `argo terminate <name>` or `PUT /api/v1/workflows/{namespace}/{name}/terminate`. Docs: https://argo-workflows.readthedocs.io/en/latest/swagger/",
-    "auth_method": "Kubernetes RBAC / Bearer ServiceAccount Token or SSO/OIDC via Argo Server",
+    "auth_method": "Kubernetes RBAC with a service account token, or SSO/OIDC via Argo Server",
     "usage_or_limits": "Kubernetes ResourceQuotas and Prometheus metrics from `workflow-controller`",
     "pricing_model": "Free and open source (Apache-2.0); self-hosted on Kubernetes",
     "os_platforms": "Linux (Kubernetes containers)",
