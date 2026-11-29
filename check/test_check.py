@@ -949,6 +949,8 @@ class V3Rules(Temp):
                     for field in ("installs", "checks_passed", "factories", "updated")]
         targets += [("v3/valid/shared-receipt", SHARED, field) for field in ("listing_id", "checks", "factory_id")]
         targets += [("v3/valid/factory-preset", "presets/example-factory.json", field) for field in ("drivers", "settings")]
+        accepted = {("installs", "5"), ("checks_passed", "5"), ("factories", "5"), ("checks", "[]"), ("drivers", "[]"),
+                    ("settings", "{}"), ("settings", "{'a': 1}")}
         for folder, path, field in targets:
             for value in values:
                 with self.subTest(path=path, field=field, value=value):
@@ -956,8 +958,14 @@ class V3Rules(Temp):
                     edit_json(reg / path, lambda d: d.update({field: value}))
                     result = run("check", cwd=reg)
                     self.assertEqual(result.stderr, "")
-                    if result.returncode:
-                        self.assertTrue(all("; fix: " in line for line in failures(result)), result.stdout)
+                    if (field, repr(value)) in accepted:
+                        self.assertEqual(result.returncode, 0, result.stdout)
+                    else:
+                        lines = failures(result)
+                        self.assertEqual(result.returncode, 1, result.stdout)
+                        self.assertTrue(lines and all(line.startswith(path + ": ") and "; fix: " in line
+                                                      for line in lines), lines)
+                        self.assertTrue(any(f'"{field}' in line for line in lines), lines)
                     shutil.rmtree(reg)
         for path, text in (("counts/listed-driver.json", "[]"), ("presets/example-factory.json", "5")):
             reg = self.registry("v3/valid/listed-driver", "v3/valid/factory-preset", commit=False)

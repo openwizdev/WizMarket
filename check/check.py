@@ -474,7 +474,6 @@ def check_proof(failures, path, listing_id, data, tags, v3=False, category=None)
 
 
 def check_v3(failures, path, listing_id, data):
-    """Listing v3's rules beyond the v1 fields. Returns the category, or None when it is not one."""
     category = data.get("category")
     if "category" in data and category not in CATEGORIES:
         failures.add(path, '"category" must be exactly one of ' + ", ".join(CATEGORIES),
