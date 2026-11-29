@@ -911,6 +911,16 @@ class V3Rules(Temp):
                 self.assertNotIn(label, out)
                 shutil.rmtree(reg)
 
+    def test_a_shared_check_name_holds_only_approved_words(self):
+        # R5's other route: the check name is free lowercase text too, so it can carry the same labels.
+        for line, label in (("pass buildbox: ok", "buildbox"), ("fail octocat-login: did not respond", "octocat")):
+            with self.subTest(line):
+                reg = self.registry("v3/valid/shared-receipt", commit=False)
+                edit_json(reg / SHARED, lambda d: d.update(checks=[line]))
+                self.refused(reg, SHARED, '"checks[0]" must be a public result')
+                self.assertNotIn(label, run("check", cwd=reg).stdout)
+                shutil.rmtree(reg)
+
     def test_a_shared_receipt_needs_its_listing(self):
         reg = self.registry("v3/valid/shared-receipt", commit=False)
         (reg / "listings/shared-driver.json").unlink()
