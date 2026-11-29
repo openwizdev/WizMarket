@@ -73,10 +73,42 @@ SHARED_PATH = re.compile(r"receipts/[a-z0-9-]{2,40}/shared/[a-z0-9][a-z0-9-]{0,9
 SHARED_DIR = re.compile(r"receipts/[^/]+/shared/")
 DOC_PATH = re.compile(r"(counts|presets)/([a-z0-9-]{2,40})\.json")
 PROOF_KINDS = {"driver": {"receipt"}, "harness": {"receipt"}, "skill": {"source", "check"}}
-PUBLIC_TOKEN = r"(?:[a-z]+(?:-[a-z]+)*|[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h)?|v?[0-9]+(?:\.[0-9]+)+|v[0-9]+|[0-9]+/[0-9]+),?"
-PUBLIC_RESULT = re.compile(rf"(?:pass|fail) [a-z0-9-]+: {PUBLIC_TOKEN}(?: {PUBLIC_TOKEN})*")
-PUBLIC_RESULT_FIX = ("write the result as lowercase words, whole or decimal numbers, durations, versions and scores "
-                     "such as 5/5: no names, hosts, paths, links or ids")
+# The approved words of a shared check result and its check name. Any other word, even lowercase, may be a machine
+# name, account label or other private value, so it is refused. Numbers, durations, versions and scores are typed.
+RESULT_WORDS = frozenset("""
+    a about after all an and answered any are as at available before builder but by called cancelled check checked
+    checks clean clone closed completed connected could crashed did does done download downloaded driver dry each
+    edited empty ended error errors eval exit exited expected failed failure failures fetched file files first for
+    found from gate gave harness has health in install installed installs is it its kit last later left limit
+    listed loaded login loop matched missing model network no none not note of off ok on one or out over pass
+    passed passing piece posted preset rate reached ready refused regression reply report reported responded
+    respond result results retried retry returned run running runs schema sent skill skipped start started status
+    still stop stopped success succeeded the then through time timed timeout to token too took under unknown
+    unreachable update updated version versions wake was within without wrote
+""".split())
+PUBLIC_NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h)?|v?[0-9]+(?:\.[0-9]+)+|v[0-9]+|[0-9]+/[0-9]+)"
+PUBLIC_RESULT = re.compile(r"(pass|fail) ([a-z0-9-]+): (.+)")
+PUBLIC_RESULT_FIX = ("write the check name and result in the checker's approved words, with whole or decimal numbers, "
+                     "durations, versions and scores such as 5/5: no names, hosts, paths, links or ids")
+
+
+def public_word(word):
+    return all(part in RESULT_WORDS for part in word.split("-"))
+
+
+def public_result(line):
+    match = PUBLIC_RESULT.fullmatch(line)
+    if not match or not all(part.isdigit() or part in RESULT_WORDS for part in match[2].split("-")):
+        return False
+    tokens = match[3].split(" ")
+    for n, token in enumerate(tokens):
+        if token.endswith(",") and n < len(tokens) - 1:
+            token = token[:-1]
+        if not (re.fullmatch(PUBLIC_NUMBER, token) or re.fullmatch(r"[a-z]+(?:-[a-z]+)*", token) and public_word(token)):
+            return False
+    return True
+
+
 LINE_FIX = "write it on one line: at least one character, no line break or control character"
 CLONE_TIMEOUT = 300
 
@@ -582,7 +614,7 @@ def check_shared(failures, path, data):
     for n, line in enumerate(checks):
         if not (is_line(line) and CHECK_RESULT.match(line)):
             failures.add(path, f'"checks[{n}]" must be "pass <check>: <result>" or "fail <check>: <result>"', fix)
-        elif not PUBLIC_RESULT.fullmatch(line):
+        elif not public_result(line):
             failures.add(path, f'"checks[{n}]" must be a public result', PUBLIC_RESULT_FIX)
     if "date" in doc and not (isinstance(doc["date"], str) and valid_date(doc["date"])):
         failures.add(path, '"date" must be a real date, YYYY-MM-DD', fix)

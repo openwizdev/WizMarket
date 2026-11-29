@@ -920,6 +920,10 @@ class V3Rules(Temp):
                 self.refused(reg, SHARED, '"checks[0]" must be a public result')
                 self.assertNotIn(label, run("check", cwd=reg).stdout)
                 shutil.rmtree(reg)
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        edit_json(reg / SHARED, lambda d: d.update(checks=["pass install-2: installed in 3s", "fail wake: timed out"]))
+        result = run("check", cwd=reg)
+        self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_a_shared_receipt_needs_its_listing(self):
         reg = self.registry("v3/valid/shared-receipt", commit=False)
