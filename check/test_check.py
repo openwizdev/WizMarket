@@ -880,6 +880,8 @@ class V3Rules(Temp):
         moved = reg / V3_POLICY["shared_receipt_location"]["broken"]["path"]
         moved.parent.mkdir(parents=True)
         (reg / SHARED).rename(moved)
+        self.refused(reg, "receipts/other-driver/shared/example.json", "needs a v3 listings/other-driver.json")
+        shutil.copy(reg / "listings/shared-driver.json", reg / "listings/other-driver.json")
         self.refused(reg, "receipts/other-driver/shared/example.json", '"listing_id" must be "other-driver"')
         shutil.rmtree(reg)
         for checks in (V3_POLICY["shared_receipt_privacy"]["broken"]["checks"], ["pass page: https://example.com/a"],

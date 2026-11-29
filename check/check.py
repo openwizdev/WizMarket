@@ -764,6 +764,10 @@ def check_tree(files):
         else:
             check_preset(failures, path, files[path])
     for path in sorted(p for p, d in files.items() if SHARED_PATH.fullmatch(p) and d is not None):
+        listing_id = PurePosixPath(path).parts[1]
+        if listing_id not in v3_ids:
+            failures.add(path, f"needs a v3 listings/{listing_id}.json", "remove it, or move that listing to v3")
+            continue
         check_shared(failures, path, files[path])
     headers = {}
     for path in sorted(p for p, d in files.items() if RECEIPT_PATH.fullmatch(p) and d is not None):
