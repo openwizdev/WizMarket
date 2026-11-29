@@ -172,6 +172,57 @@ class Rules(Temp):
         self.assertEqual(len(lines), 1, lines)
         self.assertIn("must be a regular file", lines[0])
 
+    def test_idna2008_labels_beyond_unicode_3_2_are_accepted(self):
+        reg = self.registry("valid/listed-available", commit=False)
+        path = reg / "listings/example-tool.json"
+        data = json.loads(path.read_text())
+        data["url"] = "https://xn--d5b4e9a9e.xn--54b7fta0cc/"
+        data["links"] = [{"label": "Chillu", "url": "https://xn--6yccdefg.example.com/"}]
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        accepted = run("check", cwd=reg)
+        self.assertEqual(accepted.returncode, 0, accepted.stdout)
+        self.assertRegex(accepted.stdout, r"^check: ok, 1 listings and 0 receipts checked\n$")
+        data["url"] = "https://xn--e28h.example.com/"
+        del data["links"]
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        refused = run("check", cwd=reg)
+        lines = failures(refused)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn('"url" must be an https:// URL', lines[0])
+
+    def test_idna2008_bidi_class_and_casefold_follow_the_current_unicode(self):
+        reg = self.registry("valid/listed-available", commit=False)
+        path = reg / "listings/example-tool.json"
+        data = json.loads(path.read_text())
+        cases = (
+            ("arabic letter from after Unicode 3.2", "https://xn--ngb60d.example.com/", True),
+            ("hebrew mark from after Unicode 3.2", "https://xn--tcb5g.example.com/", True),
+            ("cherokee letter that IDNA2008 casefold keeps", "https://xn--lce.example.com/", True),
+            ("right-to-left label with a left-to-right letter", "https://xn--ngb28p.example.com/", False),
+            ("cherokee letter that casefold maps away", "https://xn--tce.example.com/", False),
+            ("old hangul jamo", "https://xn--hk9a.example.com/", False),
+            ("unassigned code point", "https://xn--mce.example.com/", False),
+            ("capital letter that casefold maps", "https://xn--wma.example.com/", False),
+            ("leading combining mark", "https://xn--z0b.example.com/", False),
+            ("variation selector", "https://xn--cd36e.example.com/", False),
+            ("nko lajanyalan", "https://xn--ytb.example.com/", False),
+            ("zero width joiner", "https://xn--1ug.example.com/", False),
+        )
+        for name, url, ok in cases:
+            with self.subTest(name):
+                data["url"] = url
+                path.write_text(json.dumps(data, indent=2) + "\n")
+                result = run("check", cwd=reg)
+                if ok:
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                    self.assertRegex(result.stdout, r"^check: ok, 1 listings and 0 receipts checked\n$")
+                else:
+                    lines = failures(result)
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertEqual(len(lines), 1, lines)
+                    self.assertIn('"url" must be an https:// URL', lines[0])
+
 
 class Index(Temp):
     def test_index_of_the_valid_fixtures_is_the_contract_example(self):
@@ -366,6 +417,32 @@ class Review(Temp):
                 self.assertTrue(all("; fix: " in line for line in failures(result)), result.stdout)
                 shutil.rmtree(reg)
 
+    def test_r10_v2_package_diagnostics_never_repeat_a_private_repository(self):
+        planted = "thr_syn-planted_4"
+        repository = f"example-owner/{planted}"
+        cases = {
+            "asset URL": ("v2/valid/listed-driver", "pinned-driver.json", False,
+                          "not a release asset of the listed repository"),
+            "receipt": ("v2/valid/verified-driver", "verified-pinned.json", True,
+                        'the receipt\'s "# driver:" line must name'),
+        }
+        for name, (folder, listing, match_asset, reason) in cases.items():
+            with self.subTest(name):
+                reg = self.registry(folder, commit=False)
+                path = reg / "listings" / listing
+                data = json.loads(path.read_text())
+                data["package"]["repository"] = repository
+                if match_asset:
+                    data["package"]["asset_url"] = ("https://github.com/" + repository
+                                                    + "/releases/download/v1.0.0/driver.tar.gz")
+                path.write_text(json.dumps(data, indent=2) + "\n")
+                result = run("check", cwd=reg)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(reason, result.stdout)
+                self.assertNotIn(planted, result.stdout)
+                self.assertNotIn(repository, result.stdout)
+                shutil.rmtree(reg)
+
     def test_r4_privacy_scan_finds_every_documented_id_shape(self):
         shapes = ["thr_s", "thr_syn-a_b-c", "thr_9" + "x" * 60, "prj_syn1", "proj_syn1", "mch_syn1", "usr_syn1",
                   "acct_syn1", "auto_syn1", "cr_0a1b2c3d-4e5f", "sess_synabcdef"]
@@ -554,6 +631,107 @@ class IsolatedSkill(SkillSandbox):
         self.assertEqual(result.returncode, 1)
         self.assertIn("did not finish in 2 seconds", result.stdout)
         self.assertGone(marker)
+
+
+V2 = FIXTURES / "v2"
+V2_VALID = ["listed-driver", "verified-driver", "verified-harness"]
+V2_BROKEN = {
+    "malformed-package": ("listings/pinned-driver.json", '"package" must hold exactly'),
+    "malformed-key-host": ("listings/pinned-driver.json", '"key_host.origin" is not the shape'),
+    "key-host-without-package": ("listings/pinned-driver.json", '"key_host" needs a package block'),
+    "package-other-kind": ("listings/example-tool.json", '"package" is only for a listing tagged driver or harness'),
+    "asset-not-release": ("listings/pinned-driver.json", "not a release asset of the listed repository"),
+    "verified-other-commit": ("listings/verified-pinned.json", 'the receipt\'s "# driver:" line must name'),
+    "verified-other-kit": ("listings/verified-pinned.json", 'the receipt\'s "# kit:" line must be'),
+}
+
+
+class V2Fixtures(unittest.TestCase):
+    def test_every_v2_fixture_is_in_a_table(self):
+        self.assertEqual(sorted(p.name for p in (V2 / "broken").iterdir()), sorted(V2_BROKEN))
+        self.assertEqual(sorted(p.name for p in (V2 / "valid").iterdir()), V2_VALID)
+
+    def test_valid_v2_fixtures_are_accepted(self):
+        for name in V2_VALID:
+            with self.subTest(name):
+                result = run("check", cwd=V2 / "valid" / name)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"^check: ok, \d+ listings and \d+ receipts checked\n$")
+
+    def test_each_v2_refusal_fails_first_for_its_reason(self):
+        for name, (path, reason) in V2_BROKEN.items():
+            with self.subTest(name):
+                result = run("check", cwd=V2 / "broken" / name)
+                lines = failures(result)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertEqual(len(lines), 1, result.stdout)
+                self.assertTrue(lines[0].startswith(path + ": "), lines)
+                self.assertIn(reason, lines[0])
+                self.assertIn("; fix: ", lines[0])
+
+
+class V2Index(Temp):
+    def test_key_host_refuses_a_64_character_dns_label(self):
+        reg = self.registry("v2/valid/verified-harness", commit=False)
+        path = reg / "listings/verified-harness.json"
+        data = json.loads(path.read_text())
+        data["key_host"]["origin"] = "https://" + "a" * 64 + ".example.com"
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        refused = failures(run("check", cwd=reg))
+        self.assertEqual(len(refused), 1, refused)
+        self.assertIn('"key_host.origin" is not the shape', refused[0])
+
+    def test_verified_v2_passes_only_for_its_package_commit(self):
+        reg = self.registry("v2/valid/verified-driver", commit=False)
+        self.assertEqual(run("check", cwd=reg).returncode, 0)
+        path = reg / "listings/verified-pinned.json"
+        data = json.loads(path.read_text())
+        data["package"]["commit"] = "c" * 40
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        refused = failures(run("check", cwd=reg))
+        self.assertEqual(len(refused), 1, refused)
+        self.assertIn('"# driver:" line must name', refused[0])
+        self.assertIn("package's repository and commit", refused[0])
+        data["package"]["commit"] = "a" * 40
+        data["package"]["kit_commit"] = "c" * 40
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        kit = failures(run("check", cwd=reg))
+        self.assertEqual(len(kit), 1, kit)
+        self.assertIn('"# kit:" line must be', kit[0])
+
+    def test_v2_index_carries_the_package_and_names_its_contract(self):
+        reg = self.registry(*(f"v2/valid/{name}" for name in V2_VALID))
+        result = run("index", cwd=reg)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        head = git(reg, "rev-parse", "HEAD")
+        self.assertEqual(result.stdout.replace(head, SYNTHETIC_COMMIT), (V2 / "index.json").read_text())
+        index = json.loads(result.stdout)
+        self.assertEqual(index["contract"], "listing.v1")
+        by_id = {entry["id"]: entry for entry in index["listings"]}
+        for entry in by_id.values():
+            self.assertEqual(entry["contract"], "listing.v2")
+            self.assertEqual(set(entry["package"]),
+                             {"driver", "version", "repository", "commit", "asset_url", "sha256", "kit_commit"})
+        self.assertEqual(by_id["verified-harness"]["key_host"]["origin"], "https://api.example.com")
+        self.assertNotIn("key_host", by_id["verified-pinned"])
+        pinned = by_id["verified-pinned"]
+        self.assertEqual(pinned["proof"]["receipt"]["date"], "2026-11-01")
+        self.assertIn(head, pinned["proof"]["receipt"]["url"])
+
+    def test_a_v1_listing_beside_a_v2_listing_is_byte_identical(self):
+        folders = [f"valid/{path.name}" for path in (FIXTURES / "valid").iterdir()]
+        folders += [f"v2/valid/{name}" for name in V2_VALID]
+        reg = self.registry(*folders)
+        result = run("index", cwd=reg)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        head = git(reg, "rev-parse", "HEAD")
+        got = {entry["id"]: entry for entry in json.loads(result.stdout)["listings"]}
+        want = json.loads((FIXTURES / "index.json").read_text().replace(SYNTHETIC_COMMIT, head))
+        for entry in want["listings"]:
+            self.assertEqual(json.dumps(got[entry["id"]], indent=2, sort_keys=True, ensure_ascii=False),
+                             json.dumps(entry, indent=2, sort_keys=True, ensure_ascii=False))
+            self.assertNotIn("contract", got[entry["id"]])
+            self.assertNotIn("package", got[entry["id"]])
 
 
 def workflow_steps():

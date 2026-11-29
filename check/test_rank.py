@@ -1,0 +1,75 @@
+import copy
+import runpy
+import unittest
+from pathlib import Path
+
+rank_listings = runpy.run_path(str(Path(__file__).with_name("rank.py")))["rank_listings"]
+
+
+def row(listing_id, status, passed=0, failed=0, installs=0, category="skill"):
+    return {
+        "id": listing_id,
+        "category": category,
+        "status": status,
+        "counts": {"checks_passed": passed, "checks_failed": failed, "installs": installs},
+    }
+
+
+class EarnedRank(unittest.TestCase):
+    def test_status_then_wilson_then_installs_then_id_matches_golden_order(self):
+        rows = [
+            row("unverified", "unverified", 30, 0, 1000),
+            row("verified-z", "verified", 8, 2, 40),
+            row("experimental", "experimental", 40, 0, 1000),
+            row("verified-aa", "verified", 8, 2, 2),
+            row("verified-small", "verified", 1, 0, 500),
+            row("listed", "listed", 50, 0, 1000),
+            row("verified-b", "verified", 8, 2, 40),
+        ]
+        self.assertEqual(rank_listings(rows), {
+            "verified-b": {"rank": 1, "success_rate": 0.8},
+            "verified-z": {"rank": 2, "success_rate": 0.8},
+            "verified-aa": {"rank": 3, "success_rate": 0.8},
+            "verified-small": {"rank": 4, "success_rate": 1.0},
+            "listed": {"rank": 5, "success_rate": 1.0},
+            "experimental": {"rank": 6, "success_rate": 1.0},
+            "unverified": {"rank": 7, "success_rate": 1.0},
+        })
+
+    def test_categories_restart_rank_and_zero_reports_have_no_rate(self):
+        rows = [
+            row("reported-failure", "listed", failed=9, installs=8),
+            row("listed-driver", "listed", category="driver"),
+            row("no-reports", "listed", installs=9),
+            {"id": "no-counts", "category": "skill", "status": "listed"},
+        ]
+        self.assertEqual(rank_listings(rows), {
+            "listed-driver": {"rank": 1},
+            "no-reports": {"rank": 1},
+            "reported-failure": {"rank": 2, "success_rate": 0.0},
+            "no-counts": {"rank": 3},
+        })
+
+    def test_referral_and_input_order_leave_ranks_unchanged(self):
+        rows = [
+            row("sample-b", "listed", 3, 1, category="tool"),
+            row("sample-a", "listed", 3, 1, category="tool"),
+        ]
+        with_referral = list(reversed(copy.deepcopy(rows)))
+        with_referral[1]["referral"] = {
+            "label": "referral",
+            "url": "https://example.com/referral",
+            "vendor": "Example",
+        }
+        original = copy.deepcopy(with_referral)
+        expected = {
+            "sample-a": {"rank": 1, "success_rate": 0.75},
+            "sample-b": {"rank": 2, "success_rate": 0.75},
+        }
+        self.assertEqual(rank_listings(rows), expected)
+        self.assertEqual(rank_listings(with_referral), expected)
+        self.assertEqual(with_referral, original)
+
+
+if __name__ == "__main__":
+    unittest.main()

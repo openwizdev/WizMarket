@@ -1,0 +1,16 @@
+{
+  "name": "Prime Agent",
+  "summary": "OpenWiz integration is pending because Prime Agent can resume a saved session on a different model.",
+  "tags": ["harness", "cli"],
+  "url": "https://github.com/PrimeIntellect-ai/prime-agent",
+  "plugs_into": "OpenWiz local driver",
+  "publisher": "jparker2006",
+  "stage": "being-built",
+  "links": [
+    {
+      "label": "OpenWiz harness ticket",
+      "url": "https://github.com/openwizdev/OpenWiz/issues/3548"
+    }
+  ],
+  "status": "listed"
+}

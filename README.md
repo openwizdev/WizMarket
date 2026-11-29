@@ -1,6 +1,8 @@
 # WizMarket
 
-The registry behind [openwiz.dev/market](https://openwiz.dev/market): drivers, harnesses and skills for [OpenWiz](https://github.com/openwizdev/OpenWiz), the open source kernel for agent factories that runs fleets of coding agents on your own machines. One JSON file per listing, added by pull request. `main` holds 54 listings today, 18 of them verified.
+Part of [OpenWiz](https://openwiz.dev), the open source agent factory.
+
+The registry behind [openwiz.dev/market](https://openwiz.dev/market): drivers, harnesses and skills for [OpenWiz](https://github.com/openwizdev/OpenWiz), the open source kernel for agent factories that runs fleets of coding agents on your own machines. One JSON file per listing in [`listings/`](listings/), added by pull request.
 
 ## Publish your own
 
@@ -26,18 +28,24 @@ The registry behind [openwiz.dev/market](https://openwiz.dev/market): drivers, h
    python3 -I check/check.py check   # prints "check: ok, ..." and exits 0
    ```
 
+Optional: link your OpenWiz listing page (`https://openwiz.dev/market/<id>/`) from your listing's README so readers can find its status and receipts.
+
+### Drivers and harnesses
+
+Publish a driver or a harness as listing v2, [`contracts/listing.v2.md`](contracts/listing.v2.md). Listing v1 does not change, and every other kind of listing stays on it. Start from the template repository [openwizdev/driver-template](https://github.com/openwizdev/driver-template); the recommended repository name is `<owner>/openwiz-driver-<name>`. The listing's `package` block pins that repository's release, and a `verified` receipt's `# driver:` line is that package's repository and commit.
+
 Field rules, URL rules, what stays private and what makes a listing `verified` (a kit receipt for a driver or harness, a pinned-commit check for a skill) are in the contract, [`contracts/listing.v1.md`](contracts/listing.v1.md). Where this page and the contract differ, the contract wins.
 
 ## Check it locally
 
-Needs Python 3.11 on Unix (on Windows, use WSL). To also catch edits to merged receipts, compare against `main`:
+Use Python 3.11 to match CI. On Windows, use WSL. To also catch edits or deletions of merged receipts, compare against `main` with Git:
 
 ```sh
 git fetch https://github.com/openwizdev/WizMarket.git main &&
   python3 -I check/check.py check --base FETCH_HEAD
 ```
 
-For a `verified` skill, `python3 -I check/check.py skill <id>` runs its pinned check on your machine. CI runs the same checks on every pull request.
+For a `verified` skill, `python3 -I check/check.py skill -- <id>` runs its pinned check on your machine. CI checks the registry on every pull request and runs the pinned checks in isolation only for verified skill listings the pull request adds or changes.
 
 ## Review a listing with Jev
 
