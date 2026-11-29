@@ -73,6 +73,10 @@ SHARED_PATH = re.compile(r"receipts/[a-z0-9-]{2,40}/shared/[a-z0-9][a-z0-9-]{0,9
 SHARED_DIR = re.compile(r"receipts/[^/]+/shared/")
 DOC_PATH = re.compile(r"(counts|presets)/([a-z0-9-]{2,40})\.json")
 PROOF_KINDS = {"driver": {"receipt"}, "harness": {"receipt"}, "skill": {"source", "check"}}
+PUBLIC_TOKEN = r"(?:[a-z]+(?:-[a-z]+)*|[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h)?|v?[0-9]+(?:\.[0-9]+)+|v[0-9]+|[0-9]+/[0-9]+),?"
+PUBLIC_RESULT = re.compile(rf"(?:pass|fail) [a-z0-9-]+: {PUBLIC_TOKEN}(?: {PUBLIC_TOKEN})*")
+PUBLIC_RESULT_FIX = ("write the result as lowercase words, whole or decimal numbers, durations, versions and scores "
+                     "such as 5/5: no names, hosts, paths, links or ids")
 LINE_FIX = "write it on one line: at least one character, no line break or control character"
 CLONE_TIMEOUT = 300
 
@@ -579,8 +583,8 @@ def check_shared(failures, path, data):
     for n, line in enumerate(checks):
         if not (is_line(line) and CHECK_RESULT.match(line)):
             failures.add(path, f'"checks[{n}]" must be "pass <check>: <result>" or "fail <check>: <result>"', fix)
-        elif set(line) & set("@/\\"):
-            failures.add(path, f'"checks[{n}]" must hold no email, URL, path or repository', fix)
+        elif not PUBLIC_RESULT.fullmatch(line):
+            failures.add(path, f'"checks[{n}]" must be a public result', PUBLIC_RESULT_FIX)
     if "date" in doc and not (isinstance(doc["date"], str) and valid_date(doc["date"])):
         failures.add(path, '"date" must be a real date, YYYY-MM-DD', fix)
     if "os_family" in doc and not (isinstance(doc["os_family"], str) and OS_FAMILY.match(doc["os_family"])):
@@ -590,14 +594,14 @@ def check_shared(failures, path, data):
 
 
 def factory_id(path, data):
-    """A shared receipt's random factory id: the one UUID the privacy scan lets through, at its own field."""
-    if not (path.startswith("receipts/") and path.endswith(".json")):
+    if not (SHARED_DIR.match(path) and path.endswith(".json")):
         return None
     try:
-        value = parse_json(data)[0].get("factory_id")
-    except (UnicodeDecodeError, ValueError, AttributeError):
+        doc = parse_json(data)[0]
+    except (UnicodeDecodeError, ValueError):
         return None
-    return value if isinstance(value, str) and FACTORY_ID.match(value) else None
+    value = doc.get("factory_id") if isinstance(doc, dict) else None
+    return (doc, value) if isinstance(value, str) and FACTORY_ID.fullmatch(value) else None
 
 
 def check_receipt(failures, path, listing_id, data, fix):
@@ -660,12 +664,14 @@ def scan_private(failures, path, data, referenced):
         return
     factory = factory_id(path, data)
     if factory:
-        text = text.replace(factory, "<factory id>")
+        text = re.sub(rf'"factory_id"\s*:\s*"{factory[1]}"', '"factory_id": "<factory id>"', text, count=1)
     texts = [(f"line {n}", line) for n, line in enumerate(text.split("\n"), 1)
              if not (path.startswith("receipts/") and n == 13 and line == TOKEN_LINE)]
-    if path.startswith("listings/") or path.endswith(".json"):
+    if factory:
+        texts += [("a decoded value", value) for value in strings({**factory[0], "factory_id": ""})]
+    elif path.startswith("listings/") or path.endswith(".json"):
         try:
-            texts += [("a decoded value", value) for value in strings(parse_json(data)[0]) if value != factory]
+            texts += [("a decoded value", value) for value in strings(parse_json(data)[0])]
         except ValueError:
             pass
     found = set()
