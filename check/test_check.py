@@ -736,8 +736,8 @@ class V2Index(Temp):
 
 V3 = FIXTURES / "v3"
 V3_POLICY = json.loads((V3 / "policy.json").read_text())
-V3_VALID = ["experimental-skill", "factory-preset", "listed-driver", "listed-no-reports", "listed-skill",
-            "listed-tie-a", "listed-tie-b", "shared-receipt", "unverified-driver", "verified-driver",
+V3_VALID = ["experimental-skill", "factory-preset", "listed-driver", "listed-no-reports", "listed-persona",
+            "listed-skill", "listed-tie-a", "listed-tie-b", "shared-receipt", "unverified-driver", "verified-driver",
             "verified-harness", "verified-skill", "verified-unpinned-driver"]
 SHARED = "receipts/shared-driver/shared/example.json"
 V3_BROKEN = {
@@ -754,6 +754,7 @@ V3_BROKEN = {
     "multiple-categories": ("listings/listed-driver.json", '"category" must be exactly one of'),
     "package-malformed": ("listings/listed-driver.json", '"package" must hold exactly'),
     "package-wrong-category": ("listings/listed-driver.json", '"package" is only for a driver or harness'),
+    "persona-missing-pack": ("listings/example-persona.json", 'missing field "url"'),
     "preset-account-field": ("presets/example-factory.json", 'unknown field "account"'),
     "preset-path-traversal": ("listings/example-factory.json", '"preset" must be "presets/example-factory.json"'),
     "preset-wrong-category": ("listings/example-factory.json", '"preset" is only for a factory'),
