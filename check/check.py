@@ -549,18 +549,12 @@ def check_counts(failures, path, data):
     return doc
 
 
-def check_preset(failures, path, data):
-    doc = json_object(failures, path, data)
-    if doc is None:
-        return
-    exact_fields(failures, path, doc, PRESET_FIELDS, "a preset", required=False)
-    for key in PRESET_FIELDS[:-1]:
-        ids = doc.get(key, [])
-        if not (isinstance(ids, list) and all(isinstance(i, str) and ID.fullmatch(i) for i in ids)
-                and len(set(ids)) == len(ids)):
-            failures.add(path, f'"{key}" must be a list of distinct listing ids', "name each piece once by its id")
-    if not isinstance(doc.get("settings", {}), dict):
-        failures.add(path, '"settings" must be an object', "map public settings field names to their values")
+def check_preset(failures, path, data, listings=None):
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import preset
+    return preset.check_preset(failures, path, data, listings)
 
 
 def check_shared(failures, path, data):
@@ -706,6 +700,8 @@ def check_tree(files):
                 failures.add(path, "is not at receipts/<id>/shared/<report>.json", "move it, or remove it")
         elif path.startswith("receipts/") and not RECEIPT_PATH.fullmatch(path):
             failures.add(path, "is not at receipts/<id>/<date>-<commit>.txt", "move it, or remove it")
+        elif path == "presets/README.md":
+            pass
         elif path.startswith(("counts/", "presets/")) and not DOC_PATH.fullmatch(path):
             failures.add(path, f"{path.split('/')[0]}/ holds only <id>.json files", "move or rename it")
     for path in sorted(p for p, d in files.items() if p.startswith("listings/") and d is not None):
@@ -754,15 +750,17 @@ def check_tree(files):
                 referenced.add(proof["receipt"])
         listings.append((path, listing_id, data, proof, package, v3))
     v3_ids = {listing_id for _, listing_id, _, _, _, v3 in listings if v3}
-    counts = {}
+    listing_kinds = {listing_id: (data.get("category") if v3 else None, data.get("tags"))
+                     for _, listing_id, data, _, _, v3 in listings}
+    counts, checked_presets = {}, set()
     for path in sorted(p for p, d in files.items() if DOC_PATH.fullmatch(p) and d is not None):
         kind, listing_id = DOC_PATH.fullmatch(path).groups()
         if listing_id not in v3_ids:
             failures.add(path, f"needs a v3 listings/{listing_id}.json", "remove it, or move that listing to v3")
         if kind == "counts":
             counts[listing_id] = check_counts(failures, path, files[path])
-        else:
-            check_preset(failures, path, files[path])
+        elif check_preset(failures, path, files[path], listing_kinds):
+            checked_presets.add(path)
     for path in sorted(p for p, d in files.items() if SHARED_PATH.fullmatch(p) and d is not None):
         listing_id = PurePosixPath(path).parts[1]
         if listing_id not in v3_ids:
@@ -795,7 +793,7 @@ def check_tree(files):
                                            "url": f"https://github.com/{repo}/tree/{commit}"}
         entries.append(entry)
     for path, data in files.items():
-        if data is not None:
+        if data is not None and path not in checked_presets:
             scan_private(failures, path, data, path in referenced)
     return failures, entries
 
