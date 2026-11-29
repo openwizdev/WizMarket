@@ -883,22 +883,41 @@ class V3Rules(Temp):
         self.refused(reg, "receipts/other-driver/shared/example.json", '"listing_id" must be "other-driver"')
         shutil.rmtree(reg)
         for checks in (V3_POLICY["shared_receipt_privacy"]["broken"]["checks"], ["pass page: https://example.com/a"],
-                       ["fail stop: left /srv/run behind"]):
+                       ["fail stop: left /srv/run behind"], ["pass clone: fetched example-owner/example-repo"],
+                       ["pass wake: answered on build-box.local"], ["pass wake: answered on Build-Box"],
+                       ["pass wake: answered on box7"], ["pass login: signed in as octo_cat"],
+                       ["pass score: 5/5 from example-owner/5"], ["pass score: 5/5/5"], ["pass wake: ok; then"]):
             with self.subTest(checks):
                 reg = self.registry("v3/valid/shared-receipt", commit=False)
                 edit_json(reg / SHARED, lambda d: d.update(checks=checks))
-                self.refused(reg, SHARED, '"checks[0]" must hold no email, URL, path or repository')
+                self.refused(reg, SHARED, '"checks[0]" must be a public result')
                 shutil.rmtree(reg)
         reg = self.registry("v3/valid/shared-receipt", commit=False)
         (reg / SHARED).rename(reg / "receipts/shared-driver/shared/Example Report.json")
         self.refused(reg, "receipts/shared-driver/shared/<hidden name>", "is not at receipts/<id>/shared/<report>.json")
+
+    def test_ordinary_public_results_pass_in_a_shared_receipt(self):
+        for result in ("5/5", "3 of 5 passed", "v1.2.0", "1.2.0", "answered in 120ms", "did not respond",
+                       "version available, schema v1", "took 2.5s"):
+            with self.subTest(result):
+                reg = self.registry("v3/valid/shared-receipt", commit=False)
+                edit_json(reg / SHARED, lambda d: d.update(checks=[f"pass version: {result}"]))
+                result = run("check", cwd=reg)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                shutil.rmtree(reg)
+
+    def test_the_factory_id_is_exempt_only_at_its_own_field(self):
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        factory = json.loads((reg / SHARED).read_text())["factory_id"]
+        edit_json(reg / SHARED, lambda d: d.update(version_or_commit=factory))
+        self.refused(reg, SHARED, "looks like a private id")
 
     def test_the_factory_id_is_the_one_uuid_a_shared_receipt_may_hold(self):
         reg = self.registry("v3/valid/shared-receipt", commit=False)
         factory = json.loads((reg / SHARED).read_text())["factory_id"]
         self.assertEqual(run("check", cwd=reg).returncode, 0)
         self.assertRegex(factory, r"^[0-9a-f]{8}-[0-9a-f]{4}-4")
-        edit_json(reg / SHARED, lambda d: d.update(checks=["pass version: 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"]))
+        edit_json(reg / SHARED, lambda d: d.update(version_or_commit="1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"))
         self.refused(reg, SHARED, "looks like a private id")
 
     def test_counts_and_presets_belong_to_a_v3_listing(self):
