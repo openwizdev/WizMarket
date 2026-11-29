@@ -898,6 +898,19 @@ class V3Rules(Temp):
         (reg / SHARED).rename(reg / "receipts/shared-driver/shared/Example Report.json")
         self.refused(reg, "receipts/shared-driver/shared/<hidden name>", "is not at receipts/<id>/shared/<report>.json")
 
+    def test_a_shared_result_holds_only_approved_words(self):
+        # R5: any lowercase word used to pass, so a machine name or account label could sit in a public result.
+        for result, label in (("answered on buildbox", "buildbox"), ("signed in as octocat", "octocat"),
+                              ("ran on example-laptop", "example-laptop"), ("left staging-runner behind", "staging-runner"),
+                              ("version available, schema v1 on devbox", "devbox")):
+            with self.subTest(result):
+                reg = self.registry("v3/valid/shared-receipt", commit=False)
+                edit_json(reg / SHARED, lambda d: d.update(checks=[f"pass wake: {result}"]))
+                self.refused(reg, SHARED, '"checks[0]" must be a public result')
+                out = run("check", cwd=reg).stdout
+                self.assertNotIn(label, out)
+                shutil.rmtree(reg)
+
     def test_a_shared_receipt_needs_its_listing(self):
         reg = self.registry("v3/valid/shared-receipt", commit=False)
         (reg / "listings/shared-driver.json").unlink()
