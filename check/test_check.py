@@ -896,6 +896,11 @@ class V3Rules(Temp):
         (reg / SHARED).rename(reg / "receipts/shared-driver/shared/Example Report.json")
         self.refused(reg, "receipts/shared-driver/shared/<hidden name>", "is not at receipts/<id>/shared/<report>.json")
 
+    def test_a_shared_receipt_needs_its_listing(self):
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        (reg / "listings/shared-driver.json").unlink()
+        self.refused(reg, SHARED, "needs a v3 listings/shared-driver.json")
+
     def test_ordinary_public_results_pass_in_a_shared_receipt(self):
         for result in ("5/5", "3 of 5 passed", "v1.2.0", "1.2.0", "answered in 120ms", "did not respond",
                        "version available, schema v1", "took 2.5s"):
