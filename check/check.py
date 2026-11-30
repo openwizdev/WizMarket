@@ -5,6 +5,7 @@ import math
 import os
 import pwd
 import re
+from runpy import run_path
 import signal
 import stringprep
 import subprocess
@@ -605,6 +606,7 @@ def cmd_check(args):
     root = Path.cwd()
     files = commit_files(root, args.rev) if args.rev else worktree_files(root)
     failures, entries = check_tree(files)
+    failures += run_path(str(Path(__file__).with_name("revenue.py")))["check_repo"](root, args.rev, is_private=private)
     if args.base:
         failures += changed_receipts(root, args.base, args.rev)
     return report(failures, entries, files)
