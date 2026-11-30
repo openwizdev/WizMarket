@@ -109,6 +109,12 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(first, {"creator": Decimal("7"), "market": Decimal("3")})
         self.assertEqual(second, {"creator": Decimal("16"), "market": Decimal("4")})
 
+    def test_payout_preserves_a_configured_decimal_amount(self):
+        document = copy.deepcopy(COMPLETE)
+        document["creator_pricing"]["prices"]["one-time"] = Decimal("1e1000000")
+        split = self.compute(self.resolve_config(document), model="one-time")
+        self.assertEqual(split, {"creator": Decimal("7e999999"), "market": Decimal("3e999999")})
+
     def test_explicit_boost_requires_enablement_and_valid_bounds(self):
         for change in (None, False, -1, 3, True, "1", Decimal("1.5")):
             with self.subTest(change=change):
