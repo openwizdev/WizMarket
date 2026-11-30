@@ -7,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+sys.dont_write_bytecode = True
 CHECK = Path(__file__).resolve().with_name("check.py")
 COMPLETE = {
     "contract": "revenue.v1", "business": "syn-market",
