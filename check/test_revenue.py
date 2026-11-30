@@ -98,7 +98,11 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(empty["rank_boosts"]["enabled"])
         self.assertEqual(empty["rank_boosts"]["max_positions"], 0)
         self.assertEqual(empty["referrals"]["label"], "Referral link")
-        self.assertEqual(self.resolve_config(COMPLETE)["sponsored_slots"]["listings"][0]["boost"], 2)
+        for boundary in (0, 2):
+            with self.subTest(boundary=boundary):
+                document = copy.deepcopy(COMPLETE)
+                document["sponsored_slots"]["listings"][0]["boost"] = boundary
+                self.assertEqual(self.resolve_config(document)["sponsored_slots"]["listings"][0]["boost"], boundary)
 
     def test_two_configured_prices_and_splits(self):
         first = self.compute(self.resolve_config(COMPLETE), model="one-time", category="skill")

@@ -1,4 +1,4 @@
-from decimal import Decimal, DecimalException, localcontext
+from decimal import Decimal, DecimalException, Inexact, MAX_EMAX, MIN_EMIN, localcontext
 import json
 import os
 import re
@@ -134,8 +134,12 @@ def compute_split(config, *, model, category=None):
     price = terms["prices"][model]
     with localcontext() as context:
         context.prec = len(price.as_tuple().digits) + max(len(rate.as_tuple().digits) for rate in rates.values()) + 2
-        return {"creator": price * rates["creator_percent"] / 100,
-                "market": price * rates["market_percent"] / 100}
+        context.Emin, context.Emax = MIN_EMIN, MAX_EMAX
+        context.traps[Inexact] = True
+        try:
+            return {party: price * (rates[f"{party}_percent"] / 100) for party in ("creator", "market")}
+        except DecimalException:
+            raise ConfigError("configured payout exceeds the supported decimal range") from None
 
 
 def unique_pairs(pairs):
