@@ -1,0 +1,21 @@
+{
+  "category": "persona",
+  "name": "Juno Larkfield persona",
+  "summary": "An upbeat sideline coach who cheers every step forward. Changes style only.",
+  "tags": [
+    "persona",
+    "character",
+    "theme"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/main/personas/hype-coach",
+  "plugs_into": "OpenWiz",
+  "publisher": "openwizdev",
+  "stage": "being-built",
+  "links": [
+    {
+      "label": "OpenWiz 0.2.0 personas spec",
+      "url": "https://github.com/openwizdev/OpenWiz/issues/3868"
+    }
+  ],
+  "status": "listed"
+}
