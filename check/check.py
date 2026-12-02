@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v1.json").read_text())
 V2_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v2.json").read_text())
+V3_DEFS = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v3.json").read_text())["$defs"]
 PROPS = SCHEMA["properties"]
 DEFS = SCHEMA["$defs"]
 FIELDS = set(PROPS)
@@ -55,6 +56,61 @@ BIDI_RTL = {"R", "AL", "AN", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"}
 BIDI_LTR = {"L", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"}
 KIT = re.compile(r"openwizdev/OpenWiz@[0-9a-f]{40}")
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+V3_PROPS = V3_DEFS["listing_fields"]["properties"]
+V3_FIELDS = set(V3_PROPS) | {"proof"}
+V3_ONLY = V3_FIELDS - V2_FIELDS
+V3_REQUIRED = V3_DEFS["listing_fields"]["required"]
+CATEGORIES = V3_PROPS["category"]["enum"]
+V3_STATUSES = V3_PROPS["status"]["enum"]
+COUNT_FIELDS = V3_DEFS["counts"]["required"]
+SHARED_PROPS = V3_DEFS["shared_receipt"]["properties"]
+SHARED_FIELDS = V3_DEFS["shared_receipt"]["required"]
+PRESET_FIELDS = list(V3_DEFS["preset"]["properties"])
+VERSION_OR_COMMIT = re.compile(SHARED_PROPS["version_or_commit"]["pattern"])
+CHECK_RESULT = re.compile(SHARED_PROPS["checks"]["items"]["allOf"][1]["pattern"])
+OS_FAMILY = re.compile(SHARED_PROPS["os_family"]["pattern"])
+FACTORY_ID = re.compile(SHARED_PROPS["factory_id"]["pattern"])
+SHARED_PATH = re.compile(r"receipts/[a-z0-9-]{2,40}/shared/[a-z0-9][a-z0-9-]{0,99}\.json")
+SHARED_DIR = re.compile(r"receipts/[^/]+/shared/")
+DOC_PATH = re.compile(r"(counts|presets)/([a-z0-9-]{2,40})\.json")
+PROOF_KINDS = {"driver": {"receipt"}, "harness": {"receipt"}, "skill": {"source", "check"}}
+# The approved words of a shared check result and its check name. Any other word, even lowercase, may be a machine
+# name, account label or other private value, so it is refused. Numbers, durations, versions and scores are typed.
+RESULT_WORDS = frozenset("""
+    a about after all an and answered any are as at available before builder but by called cancelled check checked
+    checks clean clone closed completed connected could crashed did does done download downloaded driver dry each
+    edited empty ended error errors eval exit exited expected failed failure failures fetched file files first for
+    found from gate gave harness has health in install installed installs is it its kit last later left limit
+    listed loaded login loop matched missing model network no none not note of off ok on one or out over pass
+    passed passing piece posted preset rate reached ready refused regression reply report reported responded
+    respond result results retried retry returned run running runs schema sent skill skipped start started status
+    still stop stopped success succeeded the then through time timed timeout to token too took under unknown
+    unreachable update updated version versions wake was within without wrote
+""".split())
+PUBLIC_NUMBER = r"(?:[0-9]+(?:\.[0-9]+)?(?:ms|s|m|h)?|v?[0-9]+(?:\.[0-9]+)+|v[0-9]+|[0-9]+/[0-9]+)"
+PUBLIC_RESULT = re.compile(r"(pass|fail) ([a-z0-9-]+): (.+)")
+PUBLIC_RESULT_FIX = ("write the check name and result in the checker's approved words, with whole or decimal numbers, "
+                     "durations, versions and scores such as 5/5: no names, hosts, paths, links or ids")
+
+
+def public_word(word):
+    return all(part in RESULT_WORDS for part in word.split("-"))
+
+
+def public_result(line):
+    match = PUBLIC_RESULT.fullmatch(line)
+    if not match or not all(part.isdigit() or part in RESULT_WORDS for part in match[2].split("-")):
+        return False
+    tokens = match[3].split(" ")
+    for n, token in enumerate(tokens):
+        if token.endswith(",") and n < len(tokens) - 1:
+            token = token[:-1]
+        if not (re.fullmatch(PUBLIC_NUMBER, token) or re.fullmatch(r"[a-z]+(?:-[a-z]+)*", token) and public_word(token)):
+            return False
+    return True
+
+
+LINE_FIX = "write it on one line: at least one character, no line break or control character"
 CLONE_TIMEOUT = 300
 
 FALSE_VERIFIED_FIX = "drop status to listed, or add the proof"
@@ -112,7 +168,7 @@ class Failures(list):
 
 def worktree_files(root):
     files = {}
-    for top in ("listings", "receipts"):
+    for top in ("listings", "receipts", "counts", "presets"):
         base = root / top
         if base.is_symlink() or (base.exists() and not base.is_dir()):
             files[top] = None
@@ -135,7 +191,8 @@ def git(root, *args, binary=False, safe=()):
 
 def commit_files(root, rev, safe=()):
     files = {}
-    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", binary=True, safe=safe)
+    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", "counts", "presets",
+                  binary=True, safe=safe)
     for entry in filter(None, listing.split(b"\0")):
         meta, path = entry.decode("utf-8", "surrogateescape").split("\t", 1)
         mode, kind, sha = meta.split()
@@ -292,6 +349,10 @@ def check_v2(failures, path, data, tags):
         failures.add(path, '"package" is only for a listing tagged driver or harness',
                      "remove package and key_host, or add the driver or harness tag")
         return None
+    return check_package(failures, path, data)
+
+
+def check_package(failures, path, data):
     if "package" not in data:
         failures.add(path, '"key_host" needs a package block',
                      "add the package block the driver package contract defines, or remove key_host")
@@ -341,17 +402,20 @@ def bind_package_receipt(failures, path, package, header):
                      "use a receipt for this package's kit commit")
 
 
-def check_fields(failures, path, data):
+def check_fields(failures, path, data, v3=False):
     v2 = {"package", "key_host"} & set(data)
-    fields = V2_FIELDS if v2 else FIELDS
+    fields, contract = (V3_FIELDS, "listing.v3") if v3 else (V2_FIELDS, "listing.v2") if v2 else (FIELDS, "listing.v1")
     for key in sorted(set(data) - fields):
-        contract = "listing.v2" if v2 else "listing.v1"
+        if v3 and key == "counts":
+            failures.add(path, '"counts" is not a listing field',
+                         "remove it: only WizMarket's intake writes counts, in counts/<id>.json")
+            continue
         failures.add(path, f'unknown field "{shown(key, "key")}"',
                      f"remove it: {contract} has only {', '.join(sorted(fields))}")
-    for key in REQUIRED:
+    for key in V3_REQUIRED if v3 else REQUIRED:
         if key not in data:
             failures.add(path, f'missing field "{key}"', "add it")
-    line_fix = "write it on one line: at least one character, no line break or control character"
+    line_fix = LINE_FIX
     for key in ("name", "plugs_into", "login"):
         if key in data and not is_line(data[key]):
             failures.add(path, f'"{key}" must be one line', line_fix)
@@ -369,8 +433,9 @@ def check_fields(failures, path, data):
     if "publisher" in data and not (isinstance(data["publisher"], str) and LOGIN.fullmatch(data["publisher"])):
         failures.add(path, '"publisher" must be a GitHub login', "write your GitHub login")
     for key in ("stage", "status"):
-        if key in data and data[key] not in PROPS[key]["enum"]:
-            failures.add(path, f'"{key}" must be ' + " or ".join(f'"{v}"' for v in PROPS[key]["enum"]), "use one of them")
+        allowed = V3_STATUSES if v3 and key == "status" else PROPS[key]["enum"]
+        if key in data and data[key] not in allowed:
+            failures.add(path, f'"{key}" must be ' + " or ".join(f'"{v}"' for v in allowed), "use one of them")
     if "links" in data:
         links = data["links"]
         if not (isinstance(links, list) and links):
@@ -389,12 +454,18 @@ def check_fields(failures, path, data):
     return tags
 
 
-def check_proof(failures, path, listing_id, data, tags):
+def check_proof(failures, path, listing_id, data, tags, v3=False, category=None):
     status, proof = data.get("status"), data.get("proof")
     if status == "listed" and "proof" in data:
         failures.add(path, '"listed" has no proof', "remove proof, or set status to verified")
         return None
+    if v3 and status in ("unverified", "experimental") and "proof" in data:
+        failures.add(path, f'"{status}" has no proof', "remove proof: only a verified listing carries one")
+        return None
     if status != "verified":
+        return None
+    if v3 and category is not None and category not in PROOF_KINDS:
+        failures.add(path, '"verified" is only for a driver, harness or skill', FALSE_VERIFIED_FIX)
         return None
     if proof is None:
         failures.add(path, '"verified" needs proof', FALSE_VERIFIED_FIX)
@@ -411,22 +482,158 @@ def check_proof(failures, path, listing_id, data, tags):
     if "check" in proof and not is_line(proof["check"]):
         failures.add(path, '"proof.check" must be one command line', FALSE_VERIFIED_FIX)
         return None
-    if tags is None:
-        return None
-    tags = set(tags)
-    needed = (RECEIPT_KEYS if tags & {"driver", "harness"} else set()) | (SKILL_KEYS if "skill" in tags else set())
-    if not needed:
-        failures.add(path, '"verified" has no tag with a test (driver, harness or skill), so it cannot be verified',
-                     FALSE_VERIFIED_FIX)
-        return None
+    if v3:
+        if category is None:
+            return None
+        needed, owner = PROOF_KINDS[category], f"a {category}"
+    else:
+        if tags is None:
+            return None
+        tags = set(tags)
+        needed = (RECEIPT_KEYS if tags & {"driver", "harness"} else set()) | (SKILL_KEYS if "skill" in tags else set())
+        owner = "its tags"
+        if not needed:
+            failures.add(path, '"verified" has no tag with a test (driver, harness or skill), so it cannot be verified',
+                         FALSE_VERIFIED_FIX)
+            return None
     if set(proof) != needed:
-        failures.add(path, f"proof must hold exactly {', '.join(sorted(needed))} for its tags, "
+        failures.add(path, f"proof must hold exactly {', '.join(sorted(needed))} for {owner}, "
                      f"not {', '.join(sorted(proof))}", FALSE_VERIFIED_FIX)
         return None
     if "receipt" in proof and PurePosixPath(proof["receipt"]).parts[1] != listing_id:
         failures.add(path, f'"proof.receipt" must be under receipts/{shown(listing_id)}/', FALSE_VERIFIED_FIX)
         return None
     return proof
+
+
+def check_v3(failures, path, listing_id, data):
+    category = data.get("category")
+    if "category" in data and category not in CATEGORIES:
+        failures.add(path, '"category" must be exactly one of ' + ", ".join(CATEGORIES),
+                     "pick the one category the listing is; tags stay free-form")
+        category = None
+    status = data.get("status") if data.get("status") in V3_STATUSES else None
+    for key, owner in (("reason", "unverified"), ("since", "unverified"), ("gate_result", "experimental")):
+        if key in data and status not in (None, owner):
+            failures.add(path, f'"{key}" is only for "{owner}"', "remove it")
+        elif key not in data and status == owner:
+            failures.add(path, f'"{owner}" needs "{key}"', "only the release bar sets unverified, with its reason and "
+                         "since" if owner == "unverified" else "copy the eval and regression gate's result line")
+    if status == "experimental" and category not in (None, "skill"):
+        failures.add(path, '"experimental" is only for a skill', "use listed, or verified with its proof")
+    for key in ("reason", "gate_result"):
+        if key in data and not is_line(data[key]):
+            failures.add(path, f'"{key}" must be one line', LINE_FIX)
+    if "since" in data and not (isinstance(data["since"], str) and valid_date(data["since"])):
+        failures.add(path, '"since" must be a real date, YYYY-MM-DD', "write the UTC date it became unverified")
+    if "referral" in data:
+        referral = data["referral"]
+        if not (isinstance(referral, dict) and set(referral) == {"label", "url", "vendor"}):
+            failures.add(path, '"referral" must hold exactly label, url and vendor',
+                         "use the contract's referral block")
+        else:
+            if referral["label"] != "referral":
+                failures.add(path, '"referral.label" must be "referral"', "write referral: the slot is always labelled")
+            check_https(failures, path, "referral.url", referral["url"])
+            if not is_line(referral["vendor"]):
+                failures.add(path, '"referral.vendor" must be one line', LINE_FIX)
+    preset = f"presets/{shown(listing_id)}.json"
+    if category == "factory" and "preset" not in data:
+        failures.add(path, 'a factory needs "preset"', f'add "preset": "{preset}"')
+    elif "preset" in data and category not in (None, "factory"):
+        failures.add(path, '"preset" is only for a factory', "remove it")
+    elif "preset" in data and data["preset"] != f"presets/{listing_id}.json":
+        failures.add(path, f'"preset" must be "{preset}"', "name this listing's own preset file")
+    return category
+
+
+def json_object(failures, path, data):
+    try:
+        doc, repeated = parse_json(data)
+    except (UnicodeDecodeError, ValueError) as error:
+        failures.add(path, f"is not standard JSON in UTF-8 ({str(error).splitlines()[0]})", "fix the JSON")
+        return None
+    for key in repeated:
+        failures.add(path, f'key "{shown(key, "key")}" appears twice', "keep one")
+    if not isinstance(doc, dict):
+        failures.add(path, "must be one JSON object", "fix the JSON")
+    return None if repeated or not isinstance(doc, dict) else doc
+
+
+def exact_fields(failures, path, doc, fields, what, required=True):
+    for key in sorted(set(doc) - set(fields)):
+        failures.add(path, f'unknown field "{shown(key, "key")}"', f"remove it: {what} holds only {', '.join(fields)}")
+    for key in fields if required else ():
+        if key not in doc:
+            failures.add(path, f'missing field "{key}"', "add it")
+
+
+def check_counts(failures, path, data):
+    doc = json_object(failures, path, data)
+    if doc is None:
+        return None
+    fix = "only WizMarket's intake writes counts: restore its file"
+    exact_fields(failures, path, doc, COUNT_FIELDS, "counts")
+    for key in COUNT_FIELDS[:-1]:
+        if key in doc and not (type(doc[key]) is int and doc[key] >= 0):
+            failures.add(path, f'"{key}" must be a whole number of at least 0', fix)
+    if "updated" in doc and not (isinstance(doc["updated"], str) and valid_date(doc["updated"])):
+        failures.add(path, '"updated" must be a real date, YYYY-MM-DD', fix)
+    return doc
+
+
+def check_preset(failures, path, data):
+    doc = json_object(failures, path, data)
+    if doc is None:
+        return
+    exact_fields(failures, path, doc, PRESET_FIELDS, "a preset", required=False)
+    for key in PRESET_FIELDS[:-1]:
+        ids = doc.get(key, [])
+        if not (isinstance(ids, list) and all(isinstance(i, str) and ID.fullmatch(i) for i in ids)
+                and len(set(ids)) == len(ids)):
+            failures.add(path, f'"{key}" must be a list of distinct listing ids', "name each piece once by its id")
+    if not isinstance(doc.get("settings", {}), dict):
+        failures.add(path, '"settings" must be an object', "map public settings field names to their values")
+
+
+def check_shared(failures, path, data):
+    doc = json_object(failures, path, data)
+    if doc is None:
+        return
+    fix = "only intake writes a shared receipt, from an accepted report"
+    folder = PurePosixPath(path).parts[1]
+    exact_fields(failures, path, doc, SHARED_FIELDS, "a shared receipt")
+    if "listing_id" in doc and doc["listing_id"] != folder:
+        failures.add(path, f'"listing_id" must be "{shown(folder)}", the receipt\'s folder', fix)
+    if "version_or_commit" in doc and not (isinstance(doc["version_or_commit"], str)
+                                           and VERSION_OR_COMMIT.match(doc["version_or_commit"])):
+        failures.add(path, '"version_or_commit" must be a release version or a full commit, alone', fix)
+    checks = doc.get("checks", [])
+    if not isinstance(checks, list):
+        failures.add(path, '"checks" must be a list of check results', fix)
+        checks = []
+    for n, line in enumerate(checks):
+        if not (is_line(line) and CHECK_RESULT.match(line)):
+            failures.add(path, f'"checks[{n}]" must be "pass <check>: <result>" or "fail <check>: <result>"', fix)
+        elif not public_result(line):
+            failures.add(path, f'"checks[{n}]" must be a public result', PUBLIC_RESULT_FIX)
+    if "date" in doc and not (isinstance(doc["date"], str) and valid_date(doc["date"])):
+        failures.add(path, '"date" must be a real date, YYYY-MM-DD', fix)
+    if "os_family" in doc and not (isinstance(doc["os_family"], str) and OS_FAMILY.match(doc["os_family"])):
+        failures.add(path, '"os_family" must be a lowercase slug such as linux, macos or windows', fix)
+    if "factory_id" in doc and not (isinstance(doc["factory_id"], str) and FACTORY_ID.match(doc["factory_id"])):
+        failures.add(path, '"factory_id" must be a random UUID version 4', fix)
+
+
+def factory_id(path, data):
+    if not (SHARED_DIR.match(path) and path.endswith(".json")):
+        return None
+    try:
+        doc = parse_json(data)[0]
+    except (UnicodeDecodeError, ValueError):
+        return None
+    value = doc.get("factory_id") if isinstance(doc, dict) else None
+    return (doc, value) if isinstance(value, str) and FACTORY_ID.fullmatch(value) else None
 
 
 def check_receipt(failures, path, listing_id, data, fix):
@@ -487,9 +694,14 @@ def scan_private(failures, path, data, referenced):
     except UnicodeDecodeError:
         failures.add(path, "is not UTF-8 text", "save it as UTF-8")
         return
+    factory = factory_id(path, data)
+    if factory:
+        text = re.sub(rf'"factory_id"\s*:\s*"{factory[1]}"', '"factory_id": "<factory id>"', text, count=1)
     texts = [(f"line {n}", line) for n, line in enumerate(text.split("\n"), 1)
              if not (path.startswith("receipts/") and n == 13 and line == TOKEN_LINE)]
-    if path.startswith("listings/"):
+    if factory:
+        texts += [("a decoded value", value) for value in strings({**factory[0], "factory_id": ""})]
+    elif path.startswith("listings/") or path.endswith(".json"):
         try:
             texts += [("a decoded value", value) for value in strings(parse_json(data)[0])]
         except ValueError:
@@ -522,8 +734,13 @@ def check_tree(files):
         elif data is None:
             failures.add(path, "must be a regular file or folder, not a link or submodule",
                          "replace it with the file itself")
+        elif SHARED_DIR.match(path):
+            if not SHARED_PATH.fullmatch(path):
+                failures.add(path, "is not at receipts/<id>/shared/<report>.json", "move it, or remove it")
         elif path.startswith("receipts/") and not RECEIPT_PATH.fullmatch(path):
             failures.add(path, "is not at receipts/<id>/<date>-<commit>.txt", "move it, or remove it")
+        elif path.startswith(("counts/", "presets/")) and not DOC_PATH.fullmatch(path):
+            failures.add(path, f"{path.split('/')[0]}/ holds only <id>.json files", "move or rename it")
     for path in sorted(p for p, d in files.items() if p.startswith("listings/") and d is not None):
         name = PurePosixPath(path)
         if len(name.parts) != 2 or name.suffix != ".json":
@@ -545,27 +762,61 @@ def check_tree(files):
         if not isinstance(data, dict):
             failures.add(path, "must be one JSON object", "fix the JSON")
             continue
-        tags = check_fields(failures, path, data)
-        package = check_v2(failures, path, data, tags)
-        proof = check_proof(failures, path, listing_id, data, tags)
+        v3 = bool(V3_ONLY & set(data))
+        tags = check_fields(failures, path, data, v3)
+        if v3:
+            category = check_v3(failures, path, listing_id, data)
+            if {"package", "key_host"} & set(data) and category not in (None, "driver", "harness"):
+                failures.add(path, '"package" is only for a driver or harness listing', "remove package and key_host")
+                package = None
+            else:
+                package = check_package(failures, path, data) if {"package", "key_host"} & set(data) else None
+            proof = check_proof(failures, path, listing_id, data, tags, True, category)
+            own_preset = f"presets/{listing_id}.json"
+            if category == "factory" and data.get("preset") == own_preset and files.get(own_preset) is None:
+                failures.add(path, f'"preset" names {shown_path(data["preset"])}, which is not there',
+                             "add the preset file, or fix the path")
+        else:
+            package = check_v2(failures, path, data, tags)
+            proof = check_proof(failures, path, listing_id, data, tags)
         if proof is not None and "receipt" in proof:
             if files.get(proof["receipt"]) is None:
                 failures.add(path, f'"proof.receipt" names {shown_path(proof["receipt"])}, which is not there',
                              FALSE_VERIFIED_FIX)
             else:
                 referenced.add(proof["receipt"])
-        listings.append((path, listing_id, data, proof, package))
+        listings.append((path, listing_id, data, proof, package, v3))
+    v3_ids = {listing_id for _, listing_id, _, _, _, v3 in listings if v3}
+    counts = {}
+    for path in sorted(p for p, d in files.items() if DOC_PATH.fullmatch(p) and d is not None):
+        kind, listing_id = DOC_PATH.fullmatch(path).groups()
+        if listing_id not in v3_ids:
+            failures.add(path, f"needs a v3 listings/{listing_id}.json", "remove it, or move that listing to v3")
+        if kind == "counts":
+            counts[listing_id] = check_counts(failures, path, files[path])
+        else:
+            check_preset(failures, path, files[path])
+    for path in sorted(p for p, d in files.items() if SHARED_PATH.fullmatch(p) and d is not None):
+        listing_id = PurePosixPath(path).parts[1]
+        if listing_id not in v3_ids:
+            failures.add(path, f"needs a v3 listings/{listing_id}.json", "remove it, or move that listing to v3")
+            continue
+        check_shared(failures, path, files[path])
     headers = {}
     for path in sorted(p for p, d in files.items() if RECEIPT_PATH.fullmatch(p) and d is not None):
         fix = FALSE_VERIFIED_FIX if path in referenced else UNREFERENCED_FIX
         headers[path] = check_receipt(failures, path, PurePosixPath(path).parts[1], files[path], fix)
     entries = []
-    for path, listing_id, data, proof, package in listings:
+    for path, listing_id, data, proof, package, v3 in listings:
         entry = {**data, "id": listing_id}
-        if package is not None:
+        if package is not None and proof is not None and "receipt" in proof and proof["receipt"] in referenced:
+            bind_package_receipt(failures, path, package, headers.get(proof["receipt"]))
+        if v3:
+            entry["contract"] = "listing.v3"
+            if counts.get(listing_id) is not None:
+                entry["counts"] = counts[listing_id]
+        elif package is not None:
             entry["contract"] = "listing.v2"
-            if proof is not None and "receipt" in proof and proof["receipt"] in referenced:
-                bind_package_receipt(failures, path, package, headers.get(proof["receipt"]))
         if proof is not None:
             entry["proof"] = {}
             if "receipt" in proof and proof["receipt"] in referenced:
