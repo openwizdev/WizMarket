@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -921,9 +922,89 @@ class V3Rules(Temp):
                 self.assertNotIn(label, run("check", cwd=reg).stdout)
                 shutil.rmtree(reg)
         reg = self.registry("v3/valid/shared-receipt", commit=False)
-        edit_json(reg / SHARED, lambda d: d.update(checks=["pass install-2: installed in 3s", "fail wake: timed out"]))
+        edit_json(reg / SHARED, lambda d: d.update(checks=["pass start: took 3s", "fail wake: timed out"]))
         result = run("check", cwd=reg)
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def shared_checks(self, checks):
+        reg = self.registry("v3/valid/shared-receipt", commit=False)
+        edit_json(reg / SHARED, lambda d: d.update(checks=checks))
+        result = run("check", cwd=reg)
+        shutil.rmtree(reg)
+        return result
+
+    def test_approved_words_cannot_spell_a_label_in_a_shared_result_or_check_name(self):
+        # R5, final check: every word below was approved on its own, so a label spelt with them still passed.
+        for line, label in (("pass wake: answered on builder-one", "builder-one"),
+                            ("fail wake: did not respond on model one", "model one"),
+                            ("pass start: login as kit-driver", "kit-driver"), ("pass builder-one: ok", "builder-one"),
+                            ("fail kit-login: did not respond", "kit-login"), ("pass install-2: took 3s", "install-2"),
+                            ("pass version: version available, schema v1 on gate-one", "gate-one")):
+            with self.subTest(line):
+                result = self.shared_checks([line])
+                lines = failures(result)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertEqual(len(lines), 1, lines)
+                self.assertIn(SHARED + ': "checks[0]" must be a public result; fix: ', lines[0])
+                self.assertNotIn(label, result.stdout)
+
+    def test_a_number_in_a_shared_result_fits_its_typed_slot(self):
+        # A dotted quad is a machine's address and a long digit run is an account number: neither is a version or count.
+        for line in ("pass version: 10.0.0.5", "pass version: 192.168.1.20", "pass wake: answered in 123456789012ms",
+                     "pass version: 123456789012", "fail stop: 4 of 123456789012 passed", "pass version: 5/5/5",
+                     "pass version: 12345678/5", "pass version: v1.2.3.4"):
+            with self.subTest(line):
+                result = self.shared_checks([line])
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(SHARED + ': "checks[0]" must be a public result; fix: ', result.stdout)
+                self.assertNotIn(line.split(": ")[1], result.stdout)
+
+    def test_a_result_template_belongs_to_its_verdict_and_check(self):
+        for line in ("fail token: no login or token passed through the driver", "pass wake: did not respond",
+                     "pass token: the run posted builder status note <note>", "fail version: version available",
+                     "pass start: not run: start failed", "fail start: not run: start failed"):
+            with self.subTest(line):
+                result = self.shared_checks([line])
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(SHARED + ': "checks[0]" must be a public result; fix: ', result.stdout)
+
+    def test_the_kits_own_lines_are_shared_results(self):
+        # The producer shares the live check's lines: the kit receipt's five pass lines and the kit's fixed fail line.
+        result = self.shared_checks([
+            "pass version: openwiz:records v2, and the schema is driver v1",
+            "pass start: the run posted builder status note <note>",
+            "pass wake: the run edited builder status note <note>",
+            "pass stop: the run ended, and a wake after it is refused",
+            "pass token: no login or token passed through the driver",
+        ])
+        self.assertEqual((result.returncode, result.stdout), (0, "check: ok, 1 listings and 1 receipts checked\n"))
+        result = self.shared_checks(["pass version: version available", "fail start: timed out after 900s",
+                                     "fail wake: not run: start failed", "fail stop: not run: start failed",
+                                     "fail token: failed"])
+        self.assertEqual((result.returncode, result.stdout), (0, "check: ok, 1 listings and 1 receipts checked\n"))
+        result = self.shared_checks(["pass start: the run posted builder status note 4242"])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('"checks[0]" must be a public result', result.stdout)
+
+    def test_the_shared_receipt_contract_and_the_checker_hold_the_same_templates(self):
+        contract = ROOT / "contracts" / "shared-receipt.v1.md"
+        data = ROOT / "schema" / "shared-receipt.v1.json"
+        self.assertTrue(contract.is_file() and data.is_file(), "the shared receipt contract and its data are missing")
+        doc = json.loads(data.read_text())
+        rows = re.findall(r"^\| `(pass|fail)` \| (any|`[a-z]+`) \| `([^`]+)` \|$", contract.read_text(), re.M)
+        written = sorted((verdict, check.strip("`"), template) for verdict, check, template in rows)
+        held = sorted((verdict, check, template) for verdict, by_check in doc["results"].items()
+                      for check, templates in by_check.items() for template in templates)
+        self.assertEqual(written, held)
+        self.assertEqual(doc["checks"], ["version", "start", "wake", "stop", "token"])
+        self.assertEqual(re.findall(r"^\| `\{([a-z]+)\}` \|", contract.read_text(), re.M), list(doc["slots"]))
+        self.assertEqual(list(doc["slots"]), ["count", "duration", "version", "score"])
+        samples = {"count": "3", "duration": "2.5s", "version": "v1.2.0", "score": "5/5"}
+        for verdict, check, template in held:
+            for name in ("version", "start", "wake", "stop", "token") if check == "any" else (check,):
+                line = f"{verdict} {name}: " + re.sub(r"\{([a-z]+)\}", lambda m: samples[m[1]], template)
+                with self.subTest(line):
+                    self.assertEqual(self.shared_checks([line]).returncode, 0)
 
     def test_a_shared_receipt_needs_its_listing(self):
         reg = self.registry("v3/valid/shared-receipt", commit=False)
@@ -931,7 +1012,7 @@ class V3Rules(Temp):
         self.refused(reg, SHARED, "needs a v3 listings/shared-driver.json")
 
     def test_ordinary_public_results_pass_in_a_shared_receipt(self):
-        for result in ("5/5", "3 of 5 passed", "v1.2.0", "1.2.0", "answered in 120ms", "did not respond",
+        for result in ("5/5", "3 of 5 passed", "v1.2.0", "1.2.0", "answered in 120ms", "ok", "v1",
                        "version available, schema v1", "took 2.5s"):
             with self.subTest(result):
                 reg = self.registry("v3/valid/shared-receipt", commit=False)
