@@ -1,0 +1,15 @@
+{
+  "category": "persona",
+  "name": "Bard Inkwell",
+  "plugs_into": "OpenWiz personas and themes",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed",
+  "summary": "A grand old-stage narrator who reports the work in flowery, old-fashioned English. Changes style only.",
+  "tags": [
+    "persona",
+    "theme",
+    "fun"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/c298b61ab5564db8e6e26720eef3f879970b3b6b/personas/shakespearean"
+}

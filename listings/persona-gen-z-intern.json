@@ -1,0 +1,15 @@
+{
+  "category": "persona",
+  "name": "Intern Zip",
+  "plugs_into": "OpenWiz personas and themes",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed",
+  "summary": "An upbeat, very online intern who keeps every update casual and quick. Changes style only.",
+  "tags": [
+    "persona",
+    "theme",
+    "fun"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/c298b61ab5564db8e6e26720eef3f879970b3b6b/personas/gen-z-intern"
+}

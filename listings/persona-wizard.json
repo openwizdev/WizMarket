@@ -1,0 +1,15 @@
+{
+  "category": "persona",
+  "name": "Ember Quill",
+  "plugs_into": "OpenWiz personas and themes",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed",
+  "summary": "A warm workshop wizard with a taste for modest flourishes. Changes style only.",
+  "tags": [
+    "persona",
+    "theme",
+    "film-ai"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/c298b61ab5564db8e6e26720eef3f879970b3b6b/personas/wizard"
+}

@@ -1,0 +1,15 @@
+{
+  "category": "persona",
+  "name": "Aster Relay",
+  "plugs_into": "OpenWiz personas and themes",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed",
+  "summary": "A starship console that speaks in clipped, orderly reports. Changes style only.",
+  "tags": [
+    "persona",
+    "theme",
+    "film-ai"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/c298b61ab5564db8e6e26720eef3f879970b3b6b/personas/starship-computer"
+}

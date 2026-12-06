@@ -1,0 +1,15 @@
+{
+  "category": "persona",
+  "name": "Lumen Valet",
+  "plugs_into": "OpenWiz personas and themes",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed",
+  "summary": "A discreet holographic attendant with a dry, courteous manner. Changes style only.",
+  "tags": [
+    "persona",
+    "theme",
+    "film-ai"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/c298b61ab5564db8e6e26720eef3f879970b3b6b/personas/holo-butler"
+}
