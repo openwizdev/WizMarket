@@ -1389,6 +1389,32 @@ class JevProofKind(unittest.TestCase):
                          "review: 1 listings, 0 findings\n")
         self.assertNotIn("TYPESAFE", result.stdout)
 
+    def test_review_reads_a_v3_proof_kind_from_its_category(self):
+        env = os.environ.copy()
+        env.pop("TYPESAFE_API_KEY", None)
+        cases = [("verified-skill", "verified-skill: proof kind declared skill, read skill (fallback)\n"
+                  "review: 1 listings, 0 findings\n"),
+                 ("verified-driver", "verified-pinned: proof kind declared receipt, read receipt (fallback)\n"
+                  "review: 1 listings, 0 findings\n")]
+        for folder, expected in cases:
+            with self.subTest(folder=folder):
+                result = run("review", cwd=FIXTURES / "v3" / "valid" / folder, env=env)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout, expected)
+        v3 = {"id": "example-v3", "contract": "listing.v3", "tags": ["driver", "skill"]}
+        for category, declared in [("skill", "skill"), ("driver", "receipt"), ("harness", "receipt"),
+                                   ("factory", "none"), ("persona", "none")]:
+            with self.subTest(category=category):
+                reading = self.review.proof_reading({**v3, "category": category}, None)
+                self.assertEqual((reading["declared"], reading["read"]), (declared, declared))
+        sure_driver = {"is_driver": {"type": "noul", "noul": 0.9}, "is_harness": {"type": "noul", "noul": 0.1},
+                       "is_skill": {"type": "noul", "noul": 0.1}}
+        hit = self.review.proof_reading({**v3, "category": "skill"}, sure_driver)
+        self.assertEqual(hit["finding"], "example-v3: prose reads as receipt, category says skill")
+        v1 = self.review.proof_reading({"id": "example-v1", "tags": ["driver", "skill"], "category": "skill"},
+                                       sure_driver)
+        self.assertEqual((v1["declared"], v1["finding"]), ("both", "example-v1: prose reads as receipt, tags say both"))
+
     def test_review_command_stops_on_a_contract_failure(self):
         env = os.environ.copy()
         env.pop("TYPESAFE_API_KEY", None)
