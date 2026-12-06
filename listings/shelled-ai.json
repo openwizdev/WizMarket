@@ -1,0 +1,20 @@
+{
+  "name": "Shelled",
+  "summary": "Describe software in one prompt; a team of AI agents plans, codes, tests and reviews it, returning a live preview and a pull request.",
+  "tags": [
+    "cloud",
+    "coding-agent",
+    "app-builder"
+  ],
+  "url": "https://shelled.ai",
+  "plugs_into": "A hosted agent team you run yourself, beside your fleet",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Try Shelled",
+      "url": "https://app.shelled.ai"
+    }
+  ],
+  "status": "listed"
+}
