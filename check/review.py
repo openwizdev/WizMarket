@@ -1,8 +1,7 @@
 """Jev readings that sit beside listing.v1. They never replace check's verdict.
 
-Proof kind is the rule in check_proof: for v1 and v2, driver or harness tags
-need a receipt, a skill tag needs a pinned check, both need both, and any other
-tag needs neither; for v3, the category alone picks it the same way.
+Proof kind is the tag rule in check_proof: driver or harness needs a receipt,
+skill needs a pinned check, both tags need both, and any other tag needs neither.
 Jev is asked three separate Nouls (driver, harness, skill) about the same state
 in one request. Each Noul is one gut-check. Code combines the confident yeses
 with KIND_WEIGHT_DRIVER, KIND_WEIGHT_HARNESS, and KIND_WEIGHT_SKILL.
@@ -252,7 +251,6 @@ def combine_kind(driver, harness, skill):
 
 
 def listing_proof(listing):
-    """A v3 listing's proof kind comes from its category; v1 and v2 keep the tag rule."""
     if listing.get("contract") == "listing.v3":
         return {"driver": "receipt", "harness": "receipt", "skill": "skill"}.get(listing.get("category"), "none")
     return declared_proof(listing.get("tags"))
