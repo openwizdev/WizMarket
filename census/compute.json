@@ -116,16 +116,16 @@
     "vendor": "Vercel",
     "category": "AI-native sandbox / microVM",
     "official_url": "https://vercel.com/docs/vercel-sandbox",
-    "what_it_is": "Persistent Firecracker Linux microVMs with Active CPU billing (zero charge while waiting on LLM/network) and automatic filesystem snapshots.",
+    "what_it_is": "Persistent Firecracker Linux microVMs billed on Active CPU (I/O and LLM waits excluded) plus provisioned memory for as long as a sandbox runs, with automatic filesystem snapshots.",
     "open_source": "No (proprietary cloud service; CLI/SDK packages published on npm)",
     "programmable_control": "CLI (`sandbox login`, `sandbox run`, `sandbox stop`) and TS SDK (`Sandbox.create()`, `sandbox.stop()`, `sandbox.extendTimeout()`) — https://vercel.com/docs/vercel-sandbox",
     "auth_method": "Vercel CLI login (`sandbox login`) or Vercel Bearer token",
     "usage_or_limits": "Vercel REST API rate-limit headers (`X-RateLimit-*`) and dashboard Observability; programmatic sandbox billing query unverified",
-    "pricing_model": "Available on Hobby (free, up to 4 vCPU / 8 GB RAM), Pro (8 vCPU / 16 GB), Enterprise (32 vCPU / 64 GB); Active CPU + memory billed only when running; stopped = $0 compute",
+    "pricing_model": "Available on Hobby (free, up to 4 vCPU / 8 GB RAM), Pro (8 vCPU / 16 GB), Enterprise (32 vCPU / 64 GB); Active CPU excludes I/O waits, but provisioned memory is billed per GB-hour while a sandbox runs, idle time included (https://vercel.com/docs/sandbox/pricing#provisioned-memory); stopped = $0 compute",
     "os_platforms": "Linux Firecracker microVMs (64 GB NVMe ephemeral disk); CLI/SDK on macOS, Linux, Windows",
     "openwiz_plug_in": "driver",
     "fit_score": 4,
-    "fit_reason": "Active-CPU-only billing eliminates LLM wait waste and persistent snapshots fit review cycles; 5m default session timeout needs extension handling."
+    "fit_reason": "Active CPU billing skips CPU charges during LLM/CI waits (provisioned memory still accrues while running) and persistent snapshots fit review cycles; 5m default session timeout needs extension handling."
   },
   {
     "name": "Morph Cloud",
@@ -1159,7 +1159,7 @@
     "what_it_is": "MicroVM-backed sandboxes (`sbx` CLI) built specifically for running Claude Code, Codex, and other coding agents safely locally or on Docker cloud.",
     "open_source": "No (proprietary Docker CLI/platform; local use free)",
     "programmable_control": "CLI (`sbx create`, `sbx run`, `sbx ls`, `sbx stop`, `sbx rm --force`) — https://docs.docker.com/ai/sandboxes/",
-    "auth_method": "None for local microVMs; Docker account login for cloud compute & Agentic Platform policies",
+    "auth_method": "Docker account sign-in (`sbx login`, browser OAuth or personal access token) required before the first local sandbox (https://docs.docker.com/ai/sandboxes/install/#sign-in); the same login covers cloud compute & Agentic Platform policies",
     "usage_or_limits": "CLI `sbx ls` for active/stopped sandboxes; cloud usage limits via Docker Agentic Platform (programmatic API unverified)",
     "pricing_model": "Local microVM sandboxes and `sbx` CLI are free including commercial use; Docker-managed cloud compute & org governance require paid Docker Agentic Platform + usage",
     "os_platforms": "Linux microVM guests on macOS, Windows, and Linux hosts (plus Docker cloud)",
