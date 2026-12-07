@@ -1,0 +1,20 @@
+{
+  "name": "kray",
+  "summary": "Apache-2.0 read-only Kubernetes CLI and MCP. v0.1.0 on 7 Dec 2026: Sonnet read 60% less tool output than kubectl in their test.",
+  "tags": ["mcp-server", "cli", "kubernetes"],
+  "url": "https://github.com/groundcover-com/kray",
+  "plugs_into": "The agent's MCP servers, or a shell the agent can run",
+  "publisher": "jparker2006",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Introduction",
+      "url": "https://www.groundcover.com/blog/introducing-kray-a-k8s-cli-for-ai-agents"
+    },
+    {
+      "label": "v0.1.0 release",
+      "url": "https://github.com/groundcover-com/kray/releases/tag/v0.1.0"
+    }
+  ],
+  "status": "listed"
+}

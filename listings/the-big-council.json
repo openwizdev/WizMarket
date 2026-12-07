@@ -1,0 +1,16 @@
+{
+  "name": "The Big Council",
+  "summary": "Free Apache-2.0 hosted MCP since 6 Dec 2026. Read tools need no signup. The README says this public beta's answer pool is still small.",
+  "tags": ["mcp-server"],
+  "url": "https://thebigcouncil.com",
+  "plugs_into": "The agent's MCP servers",
+  "publisher": "jparker2006",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Source and licence",
+      "url": "https://github.com/Lukefen31/the-big-council"
+    }
+  ],
+  "status": "listed"
+}
