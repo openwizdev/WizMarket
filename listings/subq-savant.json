@@ -1,0 +1,16 @@
+{
+  "name": "SubQ Savant",
+  "summary": "Public preview, no access request: 4M-token context at $0.10 in, $0.01 cached, and $0.50 out per million.",
+  "tags": ["model", "coding"],
+  "url": "https://subq.ai/introducing-subq-savant",
+  "plugs_into": "A coding-agent harness that calls an OpenAI-compatible API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Public preview notes",
+      "url": "https://docs.subq.ai/using-the-api/release-notes/"
+    }
+  ],
+  "status": "listed"
+}

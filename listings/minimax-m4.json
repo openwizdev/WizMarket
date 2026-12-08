@@ -1,0 +1,16 @@
+{
+  "name": "MiniMax M4",
+  "summary": "New flagship API: $0.80 in, $0.05 cached, and $3.10 out per million tokens, with a 1M-token context.",
+  "tags": ["model", "coding"],
+  "url": "https://www.minimax.io/blog/m4",
+  "plugs_into": "A coding-agent harness that calls the MiniMax API or MiniMax Code",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "API pricing",
+      "url": "https://platform.minimax.io/docs/pricing/overview"
+    }
+  ],
+  "status": "listed"
+}
