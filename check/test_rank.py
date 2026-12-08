@@ -39,13 +39,7 @@ class EarnedRank(unittest.TestCase):
             "unverified": {"rank": 7, "success_rate": 1.0},
         })
 
-    def test_near_tie_follows_the_contracts_exact_wilson_constant(self):
-        # Listing v3 sets z = 1.959963984540054. With z rounded to 1.96 the
-        # order of this pair flips: 75/111 scores about 0.5839796 and 16/20
-        # about 0.5839783. With the contract's z, 16/20 scores about 0.5839826
-        # and 75/111 about 0.5839813, so 16/20 ranks first. The ids and
-        # installs both favour 75/111, so only the Wilson score can put 16/20
-        # first.
+    def test_near_tie_ranks_by_the_contracts_z_over_installs_and_id(self):
         rows = [
             row("near-tie-a", "listed", 75, 36, installs=9),
             row("near-tie-b", "listed", 16, 4, installs=1),

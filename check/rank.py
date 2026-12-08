@@ -3,7 +3,7 @@ from math import sqrt
 from operator import itemgetter
 
 STATUS_ORDER = {"verified": 0, "listed": 1, "experimental": 2, "unverified": 3}
-WILSON_95_Z = 1.96
+WILSON_95_Z = 1.959963984540054
 
 
 def _wilson_lower_bound(rate, reports):
