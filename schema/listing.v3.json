@@ -260,7 +260,8 @@
         "since": {"$ref": "#/$defs/date"},
         "gate_result": {"$ref": "#/$defs/line"},
         "referral": {"$ref": "#/$defs/referral"},
-        "preset": {"$ref": "#/$defs/preset_path"}
+        "preset": {"$ref": "#/$defs/preset_path"},
+        "featured": {"type": "integer", "minimum": 1}
       },
       "dependentRequired": {"key_host": ["package"]},
       "allOf": [

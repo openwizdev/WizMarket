@@ -5,6 +5,7 @@ import math
 import os
 import pwd
 import re
+from runpy import run_path
 import signal
 import stringprep
 import subprocess
@@ -15,11 +16,13 @@ from pathlib import Path, PurePosixPath
 
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v1.json").read_text())
 V2_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v2.json").read_text())
-V3_DEFS = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v3.json").read_text())["$defs"]
+V3_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v3.json").read_text())
+V3_DEFS = V3_SCHEMA["$defs"]
 PROPS = SCHEMA["properties"]
 DEFS = SCHEMA["$defs"]
-FIELDS = set(PROPS)
-V2_FIELDS = set(V2_SCHEMA["properties"])
+FIELDS = set(PROPS) | {"featured"}
+V2_FIELDS = set(V2_SCHEMA["properties"]) | {"featured"}
+FEATURED_MIN = V3_SCHEMA["$defs"]["listing_fields"]["properties"]["featured"]["minimum"]
 PACKAGE_SCHEMA = V2_SCHEMA["properties"]["package"]
 KEY_HOST_SCHEMA = V2_SCHEMA["properties"]["key_host"]
 REQUIRED = SCHEMA["required"]
@@ -715,8 +718,19 @@ def strings(value):
             yield from strings(item)
 
 
+def check_featured(failures, path, data):
+    if "featured" not in data:
+        return None
+    value = data["featured"]
+    if isinstance(value, bool) or not isinstance(value, int) or value < FEATURED_MIN:
+        failures.add(path, f'"featured" must be an integer >= {FEATURED_MIN}',
+                     f"set featured to an integer >= {FEATURED_MIN}, or remove it")
+        return None
+    return value
+
+
 def check_tree(files):
-    failures, listings, referenced = Failures(), [], set()
+    failures, listings, referenced, featured_seen = Failures(), [], set(), {}
     for path, data in files.items():
         if data is None and "/" not in path:
             failures.add(path, "must be a folder, not a file, link or submodule", "make it a folder, or remove it")
@@ -753,6 +767,16 @@ def check_tree(files):
             continue
         v3 = bool(V3_ONLY & set(data))
         tags = check_fields(failures, path, data, v3)
+        featured = check_featured(failures, path, data)
+        if featured is not None:
+            if featured in featured_seen:
+                failures.add(
+                    path,
+                    f'"featured" order {featured} is already used by {shown(featured_seen[featured])}',
+                    "give each featured listing its own positive integer order, or remove featured",
+                )
+            else:
+                featured_seen[featured] = listing_id
         if v3:
             category = check_v3(failures, path, listing_id, data)
             if {"package", "key_host"} & set(data) and category not in (None, "driver", "harness"):
@@ -846,6 +870,7 @@ def cmd_check(args):
     root = Path.cwd()
     files = commit_files(root, args.rev) if args.rev else worktree_files(root)
     failures, entries = check_tree(files)
+    failures += run_path(str(Path(__file__).with_name("revenue.py")))["check_repo"](root, args.rev, is_private=private)
     if args.base:
         failures += changed_receipts(root, args.base, args.rev)
     return report(failures, entries, files)

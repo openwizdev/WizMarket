@@ -1,0 +1,20 @@
+{
+  "name": "Flint 1.1",
+  "summary": "Apache 2.0 coding model, free to call on Vercel AI Gateway and on OpenRouter.",
+  "tags": ["model", "coding", "open-weights"],
+  "url": "https://huggingface.co/RecursiveSI/flint-v1.1",
+  "plugs_into": "A coding-agent harness that calls Vercel AI Gateway, OpenRouter, or a local server",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Free on Vercel AI Gateway",
+      "url": "https://vercel.com/changelog/flint-v1-1-now-available-on-ai-gateway-for-free"
+    },
+    {
+      "label": "Free on OpenRouter",
+      "url": "https://openrouter.ai/recursive/flint-v1.1:free"
+    }
+  ],
+  "status": "listed"
+}

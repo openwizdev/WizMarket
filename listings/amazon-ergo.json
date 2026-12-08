@@ -1,0 +1,16 @@
+{
+  "name": "Amazon Ergo",
+  "summary": "Free open-weights coding model. On Bedrock it costs $1 in, $0.03 cached, and $3 out per million tokens.",
+  "tags": ["model", "coding", "open-weights"],
+  "url": "https://huggingface.co/Amazon-FMR/Ergo",
+  "plugs_into": "A coding-agent harness that calls Amazon Bedrock or self-hosted weights",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Release announcement",
+      "url": "https://www.aboutamazon.com/amazon-ergo"
+    }
+  ],
+  "status": "listed"
+}

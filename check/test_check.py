@@ -1291,6 +1291,63 @@ class Workflow(Temp):
         self.assertIn("skill-check", steps)
 
 
+RELEASE = "v0.5.0"
+RELEASE_COMMIT = "cf2abfe13020661b47c47adb71afa993caaf16bf"
+MERGED_NOTE = {
+    "0.1.1": "Merged for 0.1.1 and not in a release yet.",
+    "0.1.2": "Merged for 0.1.2 and not in a release yet.",
+}
+MERGED = {
+    "factory": ("0.1.1", "https://github.com/openwizdev/OpenWiz/pull/2022"),
+    "hermes": ("0.1.1", "https://github.com/openwizdev/OpenWiz/pull/2017"),
+    "auggie": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2639"),
+    "copilot-cli": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2782"),
+    "gemini-cli": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2776"),
+    "goose": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2779"),
+    "junie-cli": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2638"),
+    "kilo-code": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2640"),
+    "kimi-code": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2785"),
+    "pi": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2774"),
+    "qwen-code": ("0.1.2", "https://github.com/openwizdev/OpenWiz/pull/2794"),
+}
+VERIFIED_SKILLS = (
+    "ask-wiz", "build-ticket", "diagnose", "feedback", "grill", "handoff", "hill-climb",
+    "install", "research", "review-ticket", "setup", "to-spec", "triage", "wayfind", "where-are-we",
+)
+LISTED_SKILLS = ("huntr", "image", "launch-fleet", "to-tickets", "write-driver")
+
+
+def listing(name):
+    return json.loads((ROOT / "listings" / f"{name}.json").read_text())
+
+
+class CurrentRelease(unittest.TestCase):
+    def test_merged_driver_and_harness_listings_name_the_pull_request(self):
+        for name, (version, pull) in MERGED.items():
+            with self.subTest(name):
+                data = listing(name)
+                self.assertEqual(data["stage"], "being-built")
+                self.assertEqual(data["status"], "listed")
+                self.assertLessEqual(len(data["summary"]), 140)
+                self.assertTrue(data["summary"].endswith(MERGED_NOTE[version]), data["summary"])
+                self.assertEqual(data["links"][0]["url"], pull)
+                self.assertIn(pull.rsplit("/", 1)[-1], data["links"][0]["label"])
+
+    def test_wizskills_listings_pin_release_v0_5_0(self):
+        for name in VERIFIED_SKILLS:
+            with self.subTest(name):
+                data = listing(f"wizskills-{name}")
+                self.assertEqual(data["url"], f"https://github.com/openwizdev/WizSkills/tree/{RELEASE}/skills/{name}")
+                self.assertEqual(data["status"], "verified")
+                self.assertEqual(data["proof"]["source"], f"openwizdev/WizSkills@{RELEASE_COMMIT}")
+        for name in LISTED_SKILLS:
+            with self.subTest(name):
+                data = listing(f"wizskills-{name}")
+                self.assertEqual(data["url"], f"https://github.com/openwizdev/WizSkills/tree/{RELEASE}/skills/{name}")
+                self.assertEqual(data["status"], "listed")
+                self.assertNotIn("proof", data)
+
+
 class JevProofKind(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -2035,6 +2092,131 @@ class JevWorkLink(Temp):
         self.assertIn("work_link jev (", text)
         self.assertIn("work_link item jev (", text)
         self.assertIn("work_link about jev (", text)
+
+
+class Featured(Temp):
+    def test_featured_positive_integer_is_accepted_on_v1_and_v2_and_projected_in_index(self):
+        reg = self.registry("valid/listed-available", "valid/verified-driver", "v2/valid/listed-driver",
+                            "valid/verified-skill", commit=False)
+        edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": 1}))
+        edit_json(reg / "listings/example-driver.json", lambda d: d.update({"featured": 2}))
+        edit_json(reg / "listings/pinned-driver.json", lambda d: d.update({"featured": 5}))
+        git(reg, "init", "-q", "-b", "main")
+        git(reg, "add", "-A")
+        git(reg, "commit", "-q", "-m", "featured")
+        git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+        checked = run("check", "--rev", "HEAD", cwd=reg)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertEqual(checked.stdout, "check: ok, 4 listings and 1 receipts checked\n")
+
+        indexed = run("index", cwd=reg)
+        self.assertEqual(indexed.returncode, 0, indexed.stdout + indexed.stderr)
+        by_id = {entry["id"]: entry for entry in json.loads(indexed.stdout)["listings"]}
+        self.assertEqual(by_id["example-tool"]["featured"], 1)
+        self.assertEqual(by_id["example-driver"]["featured"], 2)
+        self.assertEqual(by_id["pinned-driver"]["featured"], 5)
+        self.assertEqual(by_id["pinned-driver"]["contract"], "listing.v2")
+        self.assertNotIn("featured", by_id["example-skill"])
+
+        edit_json(reg / "listings/example-driver.json", lambda d: d.pop("proof"))
+        missing_proof = run("check", cwd=reg)
+        lines = failures(missing_proof)
+        self.assertEqual((missing_proof.returncode, len(lines)), (1, 1), missing_proof.stdout)
+        self.assertTrue(lines[0].endswith(FALSE_VERIFIED_FIX), lines[0])
+
+        shutil.rmtree(reg)
+        reg = self.registry("valid/verified-driver", commit=False)
+        edit_json(reg / "listings/example-driver.json", lambda d: d.update({"status": "listed", "featured": 1}))
+        listed_proof = run("check", cwd=reg)
+        lines = failures(listed_proof)
+        self.assertEqual((listed_proof.returncode, len(lines)), (1, 1), listed_proof.stdout)
+        self.assertIn('"listed" has no proof', lines[0])
+
+    def test_featured_refuses_invalid_values_and_matches_v3_schema(self):
+        v3 = json.loads((ROOT / "schema" / "listing.v3.json").read_text())
+        listing_fields = v3["$defs"]["listing_fields"]
+        self.assertEqual(listing_fields["properties"].get("featured"), {"type": "integer", "minimum": 1})
+        self.assertNotIn("featured", listing_fields["required"])
+
+        secret = "gh" + "p_" + "A1b2" * 9
+        bad_values = [
+            ("zero", 0, 1), ("negative", -1, 1), ("true", True, 1), ("false", False, 1),
+            ("float-int", 1.0, 1), ("float", 1.5, 1), ("string", "1", 1), ("null", None, 1),
+            ("list", [1], 1), ("object", {"order": 1}, 1), ("secret-string", secret, 2),
+        ]
+        for label, value, expected_count in bad_values:
+            with self.subTest(case=label):
+                reg = self.registry("valid/listed-available", commit=False)
+                edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": value}))
+                result = run("check", cwd=reg)
+                lines = failures(result)
+                self.assertEqual((result.returncode, result.stderr, len(lines)), (1, "", expected_count),
+                                 result.stdout + result.stderr)
+                self.assertTrue(all("; fix: " in line for line in lines), result.stdout)
+                self.assertIn('"featured" must be an integer >= 1', lines[0])
+                self.assertNotIn(secret, result.stdout)
+                shutil.rmtree(reg)
+
+    def test_duplicate_featured_order_and_repeated_key_fail_closed_and_retry_keeps_files(self):
+        reg = self.registry("valid/listed-available", "valid/verified-driver", "valid/verified-skill", commit=False)
+        keeper = reg / "listings/example-skill.json"
+        before_keeper = keeper.read_bytes()
+        edit_json(reg / "listings/example-driver.json", lambda d: d.update({"featured": 1}))
+        edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": 1}))
+        git(reg, "init", "-q", "-b", "main")
+        git(reg, "add", "-A")
+        git(reg, "commit", "-q", "-m", "duplicate featured")
+        git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+        dup = run("check", cwd=reg)
+        lines = failures(dup)
+        self.assertEqual((dup.returncode, dup.stderr, len(lines)), (1, "", 1), dup.stdout + dup.stderr)
+        self.assertTrue(lines[0].startswith("listings/example-tool.json: "), lines[0])
+        self.assertIn('"featured" order 1 is already used by example-driver', lines[0])
+        self.assertIn("; fix: ", lines[0])
+
+        bad_index = run("index", cwd=reg)
+        self.assertEqual((bad_index.returncode, failures(bad_index)), (1, lines), bad_index.stdout + bad_index.stderr)
+        self.assertIn("index: HEAD does not pass check", bad_index.stderr)
+        self.assertEqual(keeper.read_bytes(), before_keeper)
+
+        edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": 2}))
+        git(reg, "add", "listings/example-tool.json")
+        git(reg, "commit", "-q", "-m", "resolve featured order")
+        git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+        retry_check = run("check", "--rev", "HEAD", cwd=reg)
+        self.assertEqual(retry_check.returncode, 0, retry_check.stdout + retry_check.stderr)
+        retry_index = run("index", cwd=reg)
+        self.assertEqual(retry_index.returncode, 0, retry_index.stdout + retry_index.stderr)
+        by_id = {entry["id"]: entry for entry in json.loads(retry_index.stdout)["listings"]}
+        self.assertEqual((by_id["example-driver"]["featured"], by_id["example-tool"]["featured"]), (1, 2))
+        self.assertEqual(keeper.read_bytes(), before_keeper)
+
+        shutil.rmtree(reg)
+        reg = self.registry("valid/listed-available", commit=False)
+        tool = reg / "listings/example-tool.json"
+        tool.write_text(tool.read_text().replace("{", '{"featured": 1, "featured": 2,', 1))
+        repeated = run("check", cwd=reg)
+        lines = failures(repeated)
+        self.assertEqual((repeated.returncode, len(lines)), (1, 1), repeated.stdout)
+        self.assertIn('key "featured" appears twice', lines[0])
+
+        shutil.rmtree(reg)
+        reg = self.registry("valid/listed-available", "valid/verified-driver", commit=False)
+        planted = "thr_syn-planted_4"
+        edit_json(reg / "listings/example-driver.json", lambda d: d.update({"featured": 1}))
+        edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": 1}))
+        (reg / "listings/example-driver.json").rename(reg / f"listings/{planted}.json")
+        hidden = run("check", cwd=reg)
+        self.assertEqual(hidden.returncode, 1, hidden.stdout)
+        self.assertNotIn(planted, hidden.stdout)
+
+    def test_featured_rank_cases_pass(self):
+        result = subprocess.run([sys.executable, "-I", str(ROOT / "check" / "test_rank.py")],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK", result.stderr)
 
 
 class _Body:

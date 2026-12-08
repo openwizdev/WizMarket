@@ -1,0 +1,16 @@
+{
+  "name": "Qwen4-35B-A3B",
+  "summary": "Apache-2.0 open weights: 35B total, 3B active, native 1,048,576-token context, text, image, and video.",
+  "tags": ["model", "coding", "open-weights"],
+  "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+  "plugs_into": "A coding-agent harness that serves these weights on your own machine",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Release post",
+      "url": "https://huggingface.co/blog/qwen4"
+    }
+  ],
+  "status": "listed"
+}

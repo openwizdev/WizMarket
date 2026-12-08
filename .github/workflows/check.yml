@@ -27,7 +27,7 @@ env:
 jobs:
   check:
     name: check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.OPENWIZ_RUNS_ON || 'ubuntu-24.04' }}
     timeout-minutes: 15
     outputs:
       skills: ${{ steps.skills.outputs.skills }}
@@ -99,7 +99,7 @@ jobs:
 
   candidate-check:
     name: candidate-check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.OPENWIZ_RUNS_ON || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -135,7 +135,7 @@ jobs:
     name: skill (${{ matrix.id }})
     needs: check
     if: needs.check.outputs.skills != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.OPENWIZ_RUNS_ON || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -209,7 +209,7 @@ jobs:
     name: skill-check
     needs: [check, skill]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.OPENWIZ_RUNS_ON || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Every added or changed skill passed its check
