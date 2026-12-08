@@ -1,0 +1,16 @@
+{
+  "name": "Ling-3.2-flash",
+  "summary": "MIT weights published 7 Dec 2026: 560B total, 25B active, text, image, and video, 1M-token context.",
+  "tags": ["model", "coding", "open-weights"],
+  "url": "https://huggingface.co/inclusionAI/Ling-3.2-flash",
+  "plugs_into": "A coding-agent harness that calls a self-hosted or hosted Ling model",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Ant Ling API prices",
+      "url": "https://developer.ant-ling.com/zh-CN/docs/models/price"
+    }
+  ],
+  "status": "listed"
+}
