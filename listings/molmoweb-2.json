@@ -1,0 +1,16 @@
+{
+  "name": "MolmoWeb 2",
+  "summary": "Apache 2.0 visual web agents in 4B, 9B, and 27B, with weights, training data, and code released.",
+  "tags": ["model", "open-weights", "browser-agent"],
+  "url": "https://allenai.org/blog/molmoweb2",
+  "plugs_into": "A browser harness that runs the model's click, type, and scroll actions",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "27B model card and licence",
+      "url": "https://huggingface.co/allenai/molmoweb2_27B"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "NBX Code",
+  "summary": "Apache-2.0 terminal coding agent for models you host, with an OS-enforced command sandbox and MCP.",
+  "tags": ["harness", "coding"],
+  "url": "https://github.com/NeuroBrix/nbx-code",
+  "plugs_into": "An agent CLI you run yourself",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "First release, v0.1.0",
+      "url": "https://github.com/NeuroBrix/nbx-code/releases/tag/v0.1.0"
+    },
+    {
+      "label": "Apache-2.0 licence",
+      "url": "https://github.com/NeuroBrix/nbx-code/blob/main/LICENSE"
+    }
+  ],
+  "status": "listed"
+}
