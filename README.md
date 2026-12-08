@@ -24,7 +24,7 @@ The registry behind [openwiz.dev/market](https://openwiz.dev/market): drivers, h
 
 3. **Run the check and open a pull request:**
 
-   ```sh
+   ```sh no-run: runs from a WizMarket checkout
    python3 -I check/check.py check   # prints "check: ok, ..." and exits 0
    ```
 
@@ -40,7 +40,7 @@ Field rules, URL rules, what stays private and what makes a listing `verified` (
 
 Use Python 3.11 to match CI. On Windows, use WSL. To also catch edits or deletions of merged receipts, compare against `main` with Git:
 
-```sh
+```sh no-run: needs network access and a WizMarket checkout
 git fetch https://github.com/openwizdev/WizMarket.git main &&
   python3 -I check/check.py check --base FETCH_HEAD
 ```
@@ -55,7 +55,7 @@ With `TYPESAFE_API_KEY` set, Jev (`POST https://api.typesafe.ai/v1/systemone`, m
 
 **Data scope and timeouts:** when `TYPESAFE_API_KEY` is set, `review` sends only `name`, `summary`, and `plugs_into` (plus `first_link` scheme, host, and path for public URLs when `--public-work-links` is passed; never `tags`, `url`, receipts, or prose caught by the privacy scan). By default, it sends only listings whose content matches `refs/remotes/origin/main`; untracked drafts, local edits, unmerged branch commits, and checkouts without `origin/main` stay local and fall back to the tag rule. Select specific listings (`python3 -I check/check.py review <id> ...`), pass `--rev <rev>` to read a commit's tree, or pass `--include-unpublished` to opt in to sending unpublished working-tree listings. `review` enforces an overall `--deadline` (default 60 seconds) and stops calling TypeSafe after a service-wide failure, falling back to the tag rule for the remaining listings.
 
-```sh
+```sh no-run: runs from a WizMarket checkout; --live needs network access and TYPESAFE_API_KEY
 python3 -I check/jev_bench.py
 python3 -I check/jev_bench.py --live   # asks Jev; needs TYPESAFE_API_KEY
 ```
