@@ -1,0 +1,16 @@
+{
+  "name": "Qoder first month",
+  "summary": "First Qoder payment: Lite $4.90 (was $10), Pro $9.90 (was $20), and Pro+ gets 6,000 bonus credits.",
+  "tags": ["harness", "coding"],
+  "url": "https://qoder.com",
+  "plugs_into": "Qoder CLI, Qoder IDE, and Qoder Cloud Agents",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "First-month offer",
+      "url": "https://docs.qoder.com/events/december-first-purchase"
+    }
+  ],
+  "status": "listed"
+}
