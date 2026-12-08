@@ -1,9 +1,12 @@
 import copy
+import re
 import runpy
 import unittest
 from pathlib import Path
 
-rank_listings = runpy.run_path(str(Path(__file__).with_name("rank.py")))["rank_listings"]
+RANK = runpy.run_path(str(Path(__file__).with_name("rank.py")))
+rank_listings = RANK["rank_listings"]
+LISTING_V3 = Path(__file__).resolve().parent.parent / "contracts" / "listing.v3.md"
 
 
 def row(listing_id, status, passed=0, failed=0, installs=0, category="skill"):
@@ -35,6 +38,21 @@ class EarnedRank(unittest.TestCase):
             "experimental": {"rank": 6, "success_rate": 1.0},
             "unverified": {"rank": 7, "success_rate": 1.0},
         })
+
+    def test_near_tie_ranks_by_the_contracts_z_over_installs_and_id(self):
+        rows = [
+            row("near-tie-a", "listed", 75, 36, installs=9),
+            row("near-tie-b", "listed", 16, 4, installs=1),
+        ]
+        self.assertEqual(rank_listings(rows), {
+            "near-tie-b": {"rank": 1, "success_rate": 0.8},
+            "near-tie-a": {"rank": 2, "success_rate": 75 / 111},
+        })
+
+    def test_wilson_constant_is_the_contracts_value_unrounded(self):
+        contract_z = re.findall(r"`z = ([0-9.]+)`", LISTING_V3.read_text(encoding="utf-8"))
+        self.assertEqual(len(contract_z), 1, "listing v3 should state z exactly once")
+        self.assertEqual(RANK["WILSON_95_Z"], float(contract_z[0]))
 
     def test_categories_restart_rank_and_zero_reports_have_no_rate(self):
         rows = [
