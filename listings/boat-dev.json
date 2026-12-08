@@ -24,5 +24,6 @@
   "status": "verified",
   "proof": {
     "receipt": "receipts/boat-dev/2026-11-20-e22d6dd9da0d.txt"
-  }
+  },
+  "featured": 2
 }

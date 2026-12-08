@@ -1,0 +1,29 @@
+{
+  "name": "T3 Code",
+  "summary": "Open source app for running Claude Code, Codex and other coding agents from your computer or phone.",
+  "tags": [
+    "public-source",
+    "harness",
+    "remote"
+  ],
+  "url": "https://github.com/pingdotgg/t3code",
+  "plugs_into": "Your Wiz home (0.2.0 preview): the Wiz chat and the factory's loops run in one T3 Code project",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Listed from public source, unverified: GitHub public repositories",
+      "url": "https://github.com/pingdotgg/t3code"
+    },
+    {
+      "label": "Licence: MIT",
+      "url": "https://github.com/pingdotgg/t3code/blob/main/LICENSE"
+    },
+    {
+      "label": "OpenWiz: set up your Wiz home",
+      "url": "https://github.com/openwizdev/OpenWiz/blob/main/docs/home.md"
+    }
+  ],
+  "status": "listed",
+  "featured": 4
+}
