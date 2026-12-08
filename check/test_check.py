@@ -1702,7 +1702,6 @@ class Featured(Temp):
         self.assertEqual(by_id["pinned-driver"]["contract"], "listing.v2")
         self.assertNotIn("featured", by_id["example-skill"])
 
-        # Setting featured never weakens status or proof rules.
         edit_json(reg / "listings/example-driver.json", lambda d: d.pop("proof"))
         missing_proof = run("check", cwd=reg)
         lines = failures(missing_proof)
@@ -1765,7 +1764,6 @@ class Featured(Temp):
         self.assertIn("index: HEAD does not pass check", bad_index.stderr)
         self.assertEqual(keeper.read_bytes(), before_keeper)
 
-        # Retry after resolving the collision preserves unrelated listings and produces a valid index.
         edit_json(reg / "listings/example-tool.json", lambda d: d.update({"featured": 2}))
         git(reg, "add", "listings/example-tool.json")
         git(reg, "commit", "-q", "-m", "resolve featured order")
@@ -1778,7 +1776,6 @@ class Featured(Temp):
         self.assertEqual((by_id["example-driver"]["featured"], by_id["example-tool"]["featured"]), (1, 2))
         self.assertEqual(keeper.read_bytes(), before_keeper)
 
-        # Repeated JSON key fails closed.
         shutil.rmtree(reg)
         reg = self.registry("valid/listed-available", commit=False)
         tool = reg / "listings/example-tool.json"
@@ -1788,7 +1785,6 @@ class Featured(Temp):
         self.assertEqual((repeated.returncode, len(lines)), (1, 1), repeated.stdout)
         self.assertIn('key "featured" appears twice', lines[0])
 
-        # Private-looking filename in a duplicate featured diagnostic is hidden.
         shutil.rmtree(reg)
         reg = self.registry("valid/listed-available", "valid/verified-driver", commit=False)
         planted = "thr_syn-planted_4"

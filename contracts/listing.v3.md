@@ -20,6 +20,7 @@ The author writes `name`, `summary`, `tags`, `url`, `plugs_into`, `publisher`, `
 | `key_host` | Optional, with `package` | The author may include v2's `key_host` block, with the same three fields. It describes where a key would be used and carries no credential. |
 | `referral` | Optional | Only a WizMarket maintainer may add or change it. It holds exactly `label` with the literal `referral`, an HTTPS `url`, and a one-line `vendor`. Display the slot with the label `referral` wherever the link is shown. |
 | `preset` | Factory only, required for a factory | The author writes the string `presets/<id>.json`, using this listing's id. |
+| `featured` | Optional | Only a WizMarket maintainer may add or change it. A positive integer (`>= 1`) giving the listing's unique display order in the Featured group (smaller numbers first). Two listings in the registry cannot share the same `featured` number. Setting `featured` never changes `status` or proof requirements. |
 
 A v3 author publishes the listing and its evidence by pull request. Intake owns the separate counts and shared receipt files. The index joins these records at a WizMarket commit.
 
@@ -71,7 +72,7 @@ Every named piece must exist in WizMarket. The preset check verifies those links
 
 ## Index and rank
 
-The index generator writes the [v1 envelope](listing.v1.md#the-index), with listings in ascending id order and the existing v1 and v2 entry formats. Each v3 entry has `"contract": "listing.v3"`, its filename-derived `id`, `category`, `status`, and applicable `reason`, `since` or `gate_result`. The proof projection keeps the v1 and v2 shapes. The index includes the author's other listing fields and the maintainer's labelled referral when supplied. Its `counts` block is the intake document when present.
+The index generator writes the [v1 envelope](listing.v1.md#the-index), with listings in ascending id order and the existing v1 and v2 entry formats. Each v3 entry has `"contract": "listing.v3"`, its filename-derived `id`, `category`, `status`, and applicable `reason`, `since` or `gate_result`. The proof projection keeps the v1 and v2 shapes. The index includes the author's other listing fields, the maintainer's labelled referral when supplied, and optional `featured` order when set. Its `counts` block is the intake document when present.
 
 The ranking step writes the following fields. An index produced before ranking is available omits both.
 
@@ -80,10 +81,11 @@ The ranking step writes the following fields. An index produced before ranking i
 
 Within each category, compare the following in order. Move to the next item only on a tie.
 
-1. Status group, in this order: `verified`, `listed`, `experimental`, `unverified`.
-2. The lower bound of the two-sided 95% Wilson score interval, largest first. Let `n = checks_passed + checks_failed`, `p = checks_passed / n` and `z = 1.959963984540054`. The score is `(p + z²/(2n) - z × sqrt(p(1-p)/n + z²/(4n²))) / (1 + z²/n)`. Use zero for no reports or zero passes. Compare the score before any display rounding.
-3. `installs`, largest first. Use zero when counts are absent.
-4. `id`, ascending in ASCII order.
+1. `featured` order, if present: featured listings come before non-featured listings, ordered by ascending `featured` integer (`1` before `2`).
+2. Status group, in this order: `verified`, `listed`, `experimental`, `unverified`.
+3. The lower bound of the two-sided 95% Wilson score interval, largest first. Let `n = checks_passed + checks_failed`, `p = checks_passed / n` and `z = 1.959963984540054`. The score is `(p + z²/(2n) - z × sqrt(p(1-p)/n + z²/(4n²))) / (1 + z²/n)`. Use zero for no reports or zero passes. Compare the score before any display rounding.
+4. `installs`, largest first. Use zero when counts are absent.
+5. `id`, ascending in ASCII order.
 
 The referral's presence, vendor, link and label never enter any ranking step. In the [synthetic index](../fixtures/v3/index.json), the two verified drivers rank first. `verified-pinned` has 90 passes out of 100, giving a Wilson lower bound of about 0.826, ahead of `verified-sparse` with one pass out of one, about 0.207. The listed drivers with 4 passes out of 8 tie on Wilson score. Installs place `listed-driver` first among them and id places `listed-tie-a` ahead of `listed-tie-b`. The unverified driver is still visible at the bottom of the category, with its reason and date.
 
