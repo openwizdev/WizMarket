@@ -250,8 +250,15 @@ def combine_kind(driver, harness, skill):
     return "none"
 
 
+def listing_proof(listing):
+    if listing.get("contract") == "listing.v3":
+        return {"driver": "receipt", "harness": "receipt", "skill": "skill"}.get(listing.get("category"), "none")
+    return declared_proof(listing.get("tags"))
+
+
 def proof_reading(listing, answers):
-    declared = declared_proof(listing.get("tags"))
+    declared = listing_proof(listing)
+    source = "category says" if listing.get("contract") == "listing.v3" else "tags say"
     fallback = {"declared": declared, "read": declared, "source": "fallback", "finding": None}
     factors = [factor_yes(_noul(answers, name)) for name in ("is_driver", "is_harness", "is_skill")]
     if any(factor is None for factor in factors):
@@ -259,7 +266,7 @@ def proof_reading(listing, answers):
     read = combine_kind(*factors)
     finding = None
     if read != declared:
-        finding = f"{listing['id']}: prose reads as {read}, tags say {declared}"
+        finding = f"{listing['id']}: prose reads as {read}, {source} {declared}"
     return {"declared": declared, "read": read, "source": "jev", "finding": finding}
 
 
