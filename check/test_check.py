@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1800,6 +1801,61 @@ class Featured(Temp):
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("OK", result.stderr)
+
+
+class FleetSettings(unittest.TestCase):
+    def test_fleet_settings_declares_ci_checks_record_authors_and_models(self):
+        fleet_path = ROOT / "docs" / "agents" / "fleet.md"
+        self.assertTrue(fleet_path.is_file(), f"missing {fleet_path}")
+        text = fleet_path.read_text(encoding="utf-8")
+        sections = {}
+        heading = None
+        for line in text.splitlines():
+            if line.startswith("## "):
+                heading = line.strip()
+                sections[heading] = []
+            elif heading is not None:
+                sections[heading].append(line)
+
+        ci_lines = sections.get("## CI checks", [])
+        checks = []
+        for line in ci_lines:
+            match = re.match(r"^\| *`([^`]+)` *\|", line)
+            if match:
+                checks.append(match.group(1))
+        self.assertEqual(checks, ["check", "candidate-check", "skill-check"])
+
+        workflow = (ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
+        job_names = set(re.findall(r"(?m)^    name: ([A-Za-z0-9_.-]+)\s*$", workflow))
+        for check_name in checks:
+            self.assertIn(check_name, job_names)
+
+        identity_lines = sections.get("## GitHub identity", [])
+        author_rows = [line for line in identity_lines if re.match(r"^\| *Record authors *\|", line)]
+        self.assertEqual(len(author_rows), 1)
+        parts = author_rows[0].split("|")
+        self.assertEqual(len(parts), 4)
+        self.assertEqual(parts[3].strip(), "")
+        login = r"`[A-Za-z0-9](?:-?[A-Za-z0-9])*(?:\[bot\])?`"
+        self.assertRegex(parts[2], rf"^\s*{login}(?:\s*,\s*{login})*\s*$")
+        authors = [a.lower() for a in re.findall(r"`([^`]*)`", parts[2])]
+        self.assertEqual(authors, ["openwiz[bot]", "jparker2006"])
+
+        for section_name in (
+            "## Models",
+            "## Builder",
+            "## Builder for small tickets",
+            "## Reviewer for Claude-built",
+            "## Reviewer for GPT-built",
+            "## Fixer",
+        ):
+            body = "\n".join(sections.get(section_name, []))
+            self.assertIn("--provider ", body, section_name)
+            self.assertIn("--model ", body, section_name)
+            self.assertIn("--reasoning-level ", body, section_name)
+
+        self.assertNotRegex(text, r"\bthr_[A-Za-z0-9_-]+")
+        self.assertNotIn("ClosedWiz", text)
 
 
 class _Body:
