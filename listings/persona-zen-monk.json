@@ -1,0 +1,21 @@
+{
+  "category": "persona",
+  "name": "Quiet Cedar persona",
+  "summary": "A calm garden monk who takes each task one breath at a time. Changes style only.",
+  "tags": [
+    "persona",
+    "character",
+    "theme"
+  ],
+  "url": "https://github.com/openwizdev/OpenWiz/tree/main/personas/zen-monk",
+  "plugs_into": "OpenWiz",
+  "publisher": "openwizdev",
+  "stage": "being-built",
+  "links": [
+    {
+      "label": "OpenWiz 0.2.0 personas spec",
+      "url": "https://github.com/openwizdev/OpenWiz/issues/3868"
+    }
+  ],
+  "status": "listed"
+}
