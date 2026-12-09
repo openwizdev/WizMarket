@@ -1,0 +1,16 @@
+{
+  "name": "Medusa Docs MCP",
+  "summary": "Docs MCP is public and free as of 7 Dec 2026. No Medusa Cloud account; a Medusa login is required.",
+  "tags": ["mcp-server", "docs"],
+  "url": "https://docs.medusajs.com/cloud/ai-toolkit/docs-mcp",
+  "plugs_into": "The agent's MCP servers",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Now public and free",
+      "url": "https://medusajs.com/blog/announcing-public-free-docs-mcp"
+    }
+  ],
+  "status": "listed"
+}
