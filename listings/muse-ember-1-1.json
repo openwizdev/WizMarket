@@ -1,0 +1,16 @@
+{
+  "name": "Muse Ember 1.1",
+  "summary": "Free until 11:59pm PST on 15 Dec 2026, then $0.07 in, $0.002 cached, and $0.35 out per million tokens. 1M context.",
+  "tags": ["model", "coding"],
+  "url": "https://dev.meta.ai/models/muse-ember",
+  "plugs_into": "A coding-agent harness that calls the Meta Model API, OpenRouter, or Vercel AI Gateway",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Free through 15 Dec 2026",
+      "url": "https://dev.meta.ai/resources/blog/build-with-muse-ember-1-1"
+    }
+  ],
+  "status": "listed"
+}

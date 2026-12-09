@@ -1,0 +1,16 @@
+{
+  "name": "Otari",
+  "summary": "Opened to everyone 9 Dec 2026: Go is $10/month for $30 of usage, Pro is $40/month for $120, with web search, MCP, and code execution.",
+  "tags": ["api", "coding"],
+  "url": "https://otari.ai/subscriptions",
+  "plugs_into": "A coding-agent harness that calls the Otari API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Subscriptions opened to everyone",
+      "url": "https://blog.mozilla.ai/otari-subscriptions-are-now-open-to-all/"
+    }
+  ],
+  "status": "listed"
+}

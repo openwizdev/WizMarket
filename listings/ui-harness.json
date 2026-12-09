@@ -1,0 +1,16 @@
+{
+  "name": "UI Harness",
+  "summary": "MIT MCP server, repository created 8 Dec 2026. Drives logged-in Chrome and native Mac apps, including Apple Passwords and passkeys.",
+  "tags": ["mcp-server", "browser"],
+  "url": "https://github.com/browser-use/ui-harness",
+  "plugs_into": "The agent's MCP servers",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "MIT licence",
+      "url": "https://github.com/browser-use/ui-harness/blob/main/LICENSE"
+    }
+  ],
+  "status": "listed"
+}

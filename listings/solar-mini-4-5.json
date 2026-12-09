@@ -1,0 +1,16 @@
+{
+  "name": "Solar Mini 4.5",
+  "summary": "Free in Hermes via Nous Portal until January 6 (UTC). $0.10 in and $0.40 out per million tokens, 90% off through 15 Dec (UTC).",
+  "tags": ["model", "coding"],
+  "url": "https://console.upstage.ai/docs/models/solar-mini-4-5",
+  "plugs_into": "Hermes Agent, or a coding-agent harness that calls the Upstage API or OpenRouter",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Free in Hermes until January 6",
+      "url": "https://www.upstage.ai/blog/en/solar-mini-4-5-tech-blog"
+    }
+  ],
+  "status": "listed"
+}
