@@ -1,0 +1,16 @@
+{
+  "name": "RepoPatch",
+  "summary": "MIT write-only GitHub MCP, five tools. v0.1.0 on 6 Dec 2026 blocks default-branch pushes, force-push, and secret paths, and opens draft PRs.",
+  "tags": ["mcp-server", "github"],
+  "url": "https://github.com/kitepon/repopatch-mcp",
+  "plugs_into": "The agent's MCP servers",
+  "publisher": "jparker2006",
+  "stage": "available",
+  "links": [
+    {
+      "label": "v0.1.0 release",
+      "url": "https://github.com/kitepon/repopatch-mcp/releases/tag/v0.1.0"
+    }
+  ],
+  "status": "listed"
+}

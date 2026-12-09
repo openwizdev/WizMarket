@@ -1,0 +1,16 @@
+{
+  "name": "Astera MCP Guard",
+  "summary": "Apache-2.0 CPU guards for prompt injection and poisoned MCP output. First public release on 6 Dec 2026: 10.4, 34.3, and 81.8 MB.",
+  "tags": ["model", "security", "mcp"],
+  "url": "https://github.com/Astera-Labs/astera-mcp-guard",
+  "plugs_into": "A check the agent runs on a prompt or an MCP tool result",
+  "publisher": "jparker2006",
+  "stage": "available",
+  "links": [
+    {
+      "label": "v1.0.0 release",
+      "url": "https://github.com/Astera-Labs/astera-mcp-guard/releases/tag/v1.0.0"
+    }
+  ],
+  "status": "listed"
+}
