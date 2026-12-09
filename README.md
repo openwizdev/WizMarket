@@ -55,7 +55,7 @@ With `TYPESAFE_API_KEY` set, Jev (`POST https://api.typesafe.ai/v1/systemone`, m
 
 **Data scope and timeouts:** when `TYPESAFE_API_KEY` is set, `review` sends only `name`, `summary`, and `plugs_into` (plus `first_link` scheme, host, and path for public URLs when `--public-work-links` is passed; never `tags`, `url`, receipts, or prose caught by the privacy scan). By default, it sends only listings whose content matches `refs/remotes/origin/main`; untracked drafts, local edits, unmerged branch commits, and checkouts without `origin/main` stay local and fall back to the tag rule. Select specific listings (`python3 -I check/check.py review <id> ...`), pass `--rev <rev>` to read a commit's tree, or pass `--include-unpublished` to opt in to sending unpublished working-tree listings. `review` enforces an overall `--deadline` (default 60 seconds) and stops calling TypeSafe after a service-wide failure, falling back to the tag rule for the remaining listings.
 
-```sh
+```sh no-run: runs from a WizMarket checkout; --live needs network access and TYPESAFE_API_KEY
 python3 -I check/jev_bench.py
 python3 -I check/jev_bench.py --live   # asks Jev; needs TYPESAFE_API_KEY
 ```
