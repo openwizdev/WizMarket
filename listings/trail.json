@@ -1,0 +1,16 @@
+{
+  "name": "Trail",
+  "summary": "Free Apache-2.0 Mac app, CLI, and MCP. v0.1.0 on 9 Dec 2026 drives iOS and Android devices locally, with no account.",
+  "tags": ["mcp-server"],
+  "url": "https://gettrail.dev",
+  "plugs_into": "The agent's MCP servers, or a shell the agent can run",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "v0.1.0 release",
+      "url": "https://github.com/ailtonvivaz/trail/releases/tag/v0.1.0"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "openuse",
+  "summary": "Free MIT computer-use MCP, repository created 9 Dec 2026. One endpoint drives your Mac's apps and a Chrome profile, with no signup.",
+  "tags": ["mcp-server"],
+  "url": "https://openuse.sh",
+  "plugs_into": "The agent's MCP servers",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "MIT source",
+      "url": "https://github.com/mylesndavid/openuse"
+    }
+  ],
+  "status": "listed"
+}

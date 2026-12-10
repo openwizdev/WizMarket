@@ -1,0 +1,20 @@
+{
+  "name": "Lumo Code",
+  "summary": "GPL-3.0 agent, installers out 10 Dec 2026. Your own key, Ollama, or LM Studio after a Lumo sign-in. Source cannot be built yet.",
+  "tags": ["harness", "coding"],
+  "url": "https://proton.me/lumo/code",
+  "plugs_into": "An agent CLI you run on your own machine",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "GPL-3.0 source",
+      "url": "https://github.com/ProtonLumo/lumo-code"
+    },
+    {
+      "label": "Plans and sign-in",
+      "url": "https://proton.me/support/lumo-code-signing-in-plans-and-api-keys"
+    }
+  ],
+  "status": "listed"
+}

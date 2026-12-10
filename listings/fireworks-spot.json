@@ -1,0 +1,16 @@
+{
+  "name": "Fireworks Spot",
+  "summary": "From 9 Dec 2026, Spot is half of Standard on eight more models, including Nemotron 3.5 Lightning at $0.025 in and $0.10 out per 1M. Tier 3+.",
+  "tags": ["api", "coding"],
+  "url": "https://docs.fireworks.ai/guides/spot-serverless",
+  "plugs_into": "A coding-agent harness that calls the Fireworks API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Spot expanded on 9 Dec 2026",
+      "url": "https://docs.fireworks.ai/updates/changelog"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Fireworks Specialized Inference",
+  "summary": "Generally available 9 Dec 2026: any account can serve LoRAs at the base model's token price, with no charge to load one or leave it idle.",
+  "tags": ["api", "coding"],
+  "url": "https://docs.fireworks.ai/serverless/specialized-model-inference/overview",
+  "plugs_into": "A coding-agent harness that calls a Fireworks LoRA",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Generally available 9 Dec 2026",
+      "url": "https://docs.fireworks.ai/updates/changelog"
+    }
+  ],
+  "status": "listed"
+}
