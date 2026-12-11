@@ -1,0 +1,16 @@
+{
+  "name": "packet.ai Token Factory",
+  "summary": "Every input and output token is $0 until 16 Dec 2026, no card. Includes DeepSeek V4.1 Flash and MiniMax M3.1 Flash.",
+  "tags": ["api", "coding"],
+  "url": "https://packet.ai/token-factory-free",
+  "plugs_into": "A coding-agent harness that calls an OpenAI-compatible API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Free until 16 Dec 2026",
+      "url": "https://packet.ai/token-factory-free"
+    }
+  ],
+  "status": "listed"
+}

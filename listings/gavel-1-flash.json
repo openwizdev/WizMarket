@@ -1,0 +1,16 @@
+{
+  "name": "Gavel-1 Flash",
+  "summary": "Apache 2.0 judge, announced 10 Dec 2026. Scores one captured agent session as fail, partial, or pass, and writes no text.",
+  "tags": ["model", "open-weights"],
+  "url": "https://huggingface.co/grafanalabs/gavel-1-flash",
+  "plugs_into": "A fleet that scores captured agent sessions",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Announced 10 Dec 2026",
+      "url": "https://grafana.com/blog/introducing-grafana-o11y-1-flash/"
+    }
+  ],
+  "status": "listed"
+}

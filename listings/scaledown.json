@@ -1,0 +1,16 @@
+{
+  "name": "ScaleDown",
+  "summary": "Unlimited free usage for December, no rate limits. Text input is $0.00 per 1M on all five models, and output is free.",
+  "tags": ["api", "coding"],
+  "url": "https://scaledown.ai/pricing",
+  "plugs_into": "A coding-agent harness that calls an HTTP API before the big model",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Unlimited free usage for December",
+      "url": "https://scaledown.ai/pricing"
+    }
+  ],
+  "status": "listed"
+}

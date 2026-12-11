@@ -1,0 +1,16 @@
+{
+  "name": "Grafana O11y-1 Flash",
+  "summary": "Apache 2.0 weights, announced 10 Dec 2026. A fine-tune of Qwen3.8-27B for agents that use the Grafana MCP server.",
+  "tags": ["model", "open-weights"],
+  "url": "https://huggingface.co/grafanalabs/o11y-1-flash",
+  "plugs_into": "An MCP-capable agent pointed at a Grafana MCP server",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Announced 10 Dec 2026",
+      "url": "https://grafana.com/blog/introducing-grafana-o11y-1-flash/"
+    }
+  ],
+  "status": "listed"
+}

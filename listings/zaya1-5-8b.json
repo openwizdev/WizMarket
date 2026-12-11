@@ -1,0 +1,16 @@
+{
+  "name": "ZAYA1.5-8B-Diffusion",
+  "summary": "Apache 2.0 weights, announced 10 Dec 2026. 8.8B total, 1.3B active, 131,072-token context, up to 2.1x faster decode.",
+  "tags": ["model", "open-weights", "coding"],
+  "url": "https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion",
+  "plugs_into": "A coding-agent harness that calls a local OpenAI-compatible server",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Announced 10 Dec 2026",
+      "url": "https://zyphra.com/our-work/zaya1.5-8b-diffusion"
+    }
+  ],
+  "status": "listed"
+}
