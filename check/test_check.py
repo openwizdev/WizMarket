@@ -1858,6 +1858,70 @@ class FleetSettings(unittest.TestCase):
         self.assertNotIn("ClosedWiz", text)
 
 
+class BuilderAttribution(unittest.TestCase):
+    def test_pr_template_and_agents_md_require_builder_family_attribution(self):
+        template_path = ROOT / ".github" / "pull_request_template.md"
+        self.assertTrue(template_path.is_file(), f"missing {template_path}")
+        template = template_path.read_text(encoding="utf-8")
+        self.assertRegex(template, r"(?m)^## Builder\s*$")
+        self.assertRegex(template, r"(?m)^Builder:\s+")
+        self.assertIn("Built-by:", template)
+        self.assertNotRegex(template, r"\bthr_[A-Za-z0-9_-]+")
+
+        agents_path = ROOT / "AGENTS.md"
+        self.assertTrue(agents_path.is_file(), f"missing {agents_path}")
+        agents = agents_path.read_text(encoding="utf-8")
+        self.assertIn("Builder:", agents)
+        self.assertIn("Built-by:", agents)
+        self.assertIn("docs/agents/fleet.md", agents)
+        self.assertNotRegex(agents, r"\bthr_[A-Za-z0-9_-]+")
+
+    def test_check_builder_rejects_missing_placeholder_or_harness_only_bodies(self):
+        bad_bodies = (
+            ("missing-cursor-body",
+             "<!-- CURSOR_AGENT_PR_BODY_BEGIN -->\n## My listing\nFive daily deals.\n<!-- CURSOR_AGENT_PR_BODY_END -->\n"),
+            ("unfilled-template",
+             (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")),
+            ("harness-only-cursor", "## Builder\n\nBuilder: Cursor\n"),
+            ("harness-only-cursor-agent", "## Builder\n\nBuilder: Cursor Agent\n"),
+            ("fenced-only", "## Summary\n\n```md\nBuilder: Claude Opus 5.5\n```\n"),
+            ("html-comment-only", "<!-- Builder: Claude Opus 5.5 -->\n## My listing\nOne listing.\n"),
+            ("mixed-placeholder", "Builder: Claude Opus 5.5\nBuilder: <human, or model>\n"),
+        )
+        for label, body in bad_bodies:
+            with self.subTest(case=label):
+                with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as fh:
+                    fh.write(body)
+                    path = Path(fh.name)
+                try:
+                    result = run("check-builder", "--body-file", str(path), cwd=ROOT)
+                finally:
+                    path.unlink(missing_ok=True)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("check-builder: refused", result.stdout + result.stderr)
+
+    def test_check_builder_accepts_human_or_recognized_model_families(self):
+        good_bodies = (
+            ("human", "## Builder\n\nBuilder: human\n"),
+            ("cursor-claude", "## Builder\n\nBuilder: Cursor / Claude Opus 5.5\n"),
+            ("codex", "## Facts\n\n- Builder: OpenAI Codex (gpt-6.2-sol)\n"),
+            ("gemini", "## Builder\n\nBuilder: Google Antigravity, Gemini 4 Neon, High\n"),
+            ("cursor-grok", "## Builder\n\nBuilder: Cursor / Grok 4.7 High\n"),
+            ("built-by", "## My listing\n\nBuilt-by: claude-opus-5-5\n"),
+        )
+        for label, body in good_bodies:
+            with self.subTest(case=label):
+                with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as fh:
+                    fh.write(body)
+                    path = Path(fh.name)
+                try:
+                    result = run("check-builder", "--body-file", str(path), cwd=ROOT)
+                finally:
+                    path.unlink(missing_ok=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("check-builder: ok", result.stdout)
+
+
 class _Body:
     def __init__(self, payload, status=200):
         self._payload = payload
