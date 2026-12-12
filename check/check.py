@@ -58,6 +58,13 @@ BIDI_LTR = {"L", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"}
 KIT = re.compile(r"openwizdev/OpenWiz@[0-9a-f]{40}")
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 CLONE_TIMEOUT = 300
+HTML_COMMENT = re.compile(r"<!--[\s\S]*?-->")
+BUILDER_LINE = re.compile(r"^\s*(?:[-*]\s+)?(?:Builder|Built-by):[ \t]+(\S.*)$", re.I)
+BUILDER_FAMILY = re.compile(
+    r"\b(?:human|claude|anthropic|opus|sonnet|fable|haiku|codex|openai|gpt|sol"
+    r"|gemini|google|neon|antigravity|grok|xai|deepseek|qwen|kimi|glm|llama|mistral)\b",
+    re.I,
+)
 
 FALSE_VERIFIED_FIX = "drop status to listed, or add the proof"
 RECEIPT_KEYS = {"receipt"}
@@ -806,6 +813,49 @@ def cmd_review(args):
     return code
 
 
+def check_builder_body(body):
+    cleaned = HTML_COMMENT.sub("", body or "")
+    values, fence = [], None
+    for line in cleaned.splitlines():
+        stripped = line.lstrip()
+        if fence is None:
+            match = re.match(r"^(`{3,}|~{3,})", stripped)
+            if match:
+                fence = match.group(1)[0] * len(match.group(1))
+                continue
+        else:
+            if stripped.startswith(fence) and stripped.strip(fence[0]).strip() == "":
+                fence = None
+            continue
+        found = BUILDER_LINE.fullmatch(line.rstrip())
+        if found:
+            values.append(found.group(1).strip())
+    if not values:
+        return "missing a Builder: line naming human or a recognized model family"
+    if any("<" in value and ">" in value for value in values):
+        return "Builder: line still has an unfilled placeholder"
+    if any(not BUILDER_FAMILY.search(value) for value in values):
+        return "Builder: line names no recognized model family or human (harness-only names like Cursor are not enough)"
+    return None
+
+
+def cmd_check_builder(args):
+    if args.body_file == "-":
+        body = sys.stdin.read()
+    else:
+        try:
+            body = Path(args.body_file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"check-builder: refused, could not read body file ({type(error).__name__})")
+            return 1
+    problem = check_builder_body(body)
+    if problem:
+        print(f"check-builder: refused, {problem}")
+        return 1
+    print("check-builder: ok")
+    return 0
+
+
 def cmd_changed_skills(args):
     root = Path.cwd()
     diff = git(root, "diff", "--name-only", "--no-renames", "--diff-filter=AMT", args.base, "HEAD", "--", "listings")
@@ -864,6 +914,9 @@ def main(argv):
     changed = commands.add_parser("changed-skills", help="print skill listings added or changed since a commit")
     changed.add_argument("base")
     changed.set_defaults(run=cmd_changed_skills)
+    builder = commands.add_parser("check-builder", help="check that a pull request body names human or a model family")
+    builder.add_argument("--body-file", required=True, help="markdown file with the pull request body, or - for stdin")
+    builder.set_defaults(run=cmd_check_builder)
     args = parser.parse_args(argv)
     return args.run(args)
 
