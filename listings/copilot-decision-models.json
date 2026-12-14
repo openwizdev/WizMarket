@@ -1,0 +1,10 @@
+{
+  "name": "Copilot decision models",
+  "summary": "Public preview since 12 Dec 2026 on every Copilot plan. Up to 32 yes-no, choice, or scoring questions in one pass, each with a probability.",
+  "tags": ["model", "coding"],
+  "url": "https://blog.github.com/changelog/2026-12-12-decision-models-in-github-copilot-cli-and-sdk/",
+  "plugs_into": "The Copilot SDK, or a headless Copilot CLI run",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

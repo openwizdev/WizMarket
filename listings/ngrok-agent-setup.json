@@ -1,0 +1,10 @@
+{
+  "name": "ngrok agent setup",
+  "summary": "Since 14 Dec 2026, ngrok agent v3.39.14 installs its skills and MCP server into seven coding agents with one command. You still sign in.",
+  "tags": ["skill", "mcp-server"],
+  "url": "https://ngrok.com/changelog/agent-setup-ai-agents",
+  "plugs_into": "Claude Code, Codex, GitHub Copilot, Cursor, OpenCode, Pi, and Amp",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
