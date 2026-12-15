@@ -1,0 +1,16 @@
+{
+  "name": "Hyperset",
+  "summary": "Free through Jan 3, 2027 23:59 UTC: 100 hosted inference credits once per account, no card, never converts to paid. Bring your own keys.",
+  "tags": ["harness", "coding"],
+  "url": "https://hypersetai.com",
+  "plugs_into": "A coding-agent app on your machine. macOS now; Windows and Linux on 19 Dec 2026",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "December Build Pass terms",
+      "url": "https://hypersetai.com/december"
+    }
+  ],
+  "status": "listed"
+}

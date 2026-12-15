@@ -1,0 +1,16 @@
+{
+  "name": "Entire Trails",
+  "summary": "Free Trails review agents for every developer, no billing setup: Slop and Code review, with fair-use limits that may change.",
+  "tags": ["tool", "review"],
+  "url": "https://entire.com",
+  "plugs_into": "Review agents on changes your coding agents open in Trails",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Free tier, 14 Dec 2026",
+      "url": "https://entire.com/blog/surprise-free-tier-review-agents-auto-merge-and-stacked-changes-for-trails"
+    }
+  ],
+  "status": "listed"
+}

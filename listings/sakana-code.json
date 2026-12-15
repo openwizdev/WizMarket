@@ -1,0 +1,20 @@
+{
+  "name": "Sakana Code",
+  "summary": "Open-source Apache 2.0 coding agent. App and CLI are free; default Fugu Max v2 is $1.0/$4.5/$0.1 per 1M input/output/cached tokens.",
+  "tags": ["harness", "coding"],
+  "url": "https://sakana.ai/code/",
+  "plugs_into": "A coding-agent CLI on macOS and Linux, or a macOS desktop app",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Release, 15 Dec 2026",
+      "url": "https://sakana.ai/sakana-code-release/"
+    },
+    {
+      "label": "Apache 2.0 source",
+      "url": "https://github.com/SakanaAI/SakanaCode"
+    }
+  ],
+  "status": "listed"
+}

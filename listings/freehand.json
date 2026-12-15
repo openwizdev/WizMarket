@@ -1,0 +1,24 @@
+{
+  "name": "Freehand",
+  "summary": "Free MIT harness, v0.1.5 Preview: one bash tool, ~200-word prompt, context/cost/time meter. Handing models control nearly halved costs.",
+  "tags": ["harness", "coding"],
+  "url": "https://github.com/microsoft/FreeHand",
+  "plugs_into": "A coding-agent harness you run in a terminal, browser, or beta desktop app",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "The New Stack, 14 Dec 2026",
+      "url": "https://thenewstack.io/microsoft-freehand-agent-harness/"
+    },
+    {
+      "label": "Project page",
+      "url": "https://microsoft.github.io/FreeHand/"
+    },
+    {
+      "label": "v0.1.5 Preview",
+      "url": "https://github.com/microsoft/FreeHand/releases/tag/v0.1.5"
+    }
+  ],
+  "status": "listed"
+}
