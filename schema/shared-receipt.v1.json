@@ -1,0 +1,44 @@
+{
+  "contract": "shared-receipt.v1",
+  "checks": ["version", "start", "wake", "stop", "token"],
+  "slots": {
+    "count": "(?:0|[1-9][0-9]{0,5})",
+    "duration": "(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,3})?(?:ms|s|m|h)",
+    "version": "(?:v?(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})(?:\\.(?:0|[1-9][0-9]{0,4}))?|v(?:0|[1-9][0-9]{0,4}))",
+    "score": "(?:0|[1-9][0-9]{0,5})/(?:0|[1-9][0-9]{0,5})"
+  },
+  "results": {
+    "pass": {
+      "any": [
+        "ok",
+        "{score}",
+        "{count} of {count} passed",
+        "{version}",
+        "answered in {duration}",
+        "took {duration}"
+      ],
+      "version": [
+        "openwiz:records v{count}, and the schema is driver v1",
+        "version available",
+        "version available, schema {version}"
+      ],
+      "start": ["the run posted builder status note <note>"],
+      "wake": ["the run edited builder status note <note>"],
+      "stop": ["the run ended, and a wake after it is refused"],
+      "token": ["no login or token passed through the driver"]
+    },
+    "fail": {
+      "any": [
+        "failed",
+        "did not respond",
+        "timed out",
+        "timed out after {duration}",
+        "not run",
+        "{score}",
+        "{count} of {count} passed"
+      ],
+      "wake": ["not run: start failed"],
+      "stop": ["not run: start failed"]
+    }
+  }
+}
