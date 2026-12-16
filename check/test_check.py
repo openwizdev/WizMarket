@@ -1858,6 +1858,128 @@ class FleetSettings(unittest.TestCase):
         self.assertNotIn("ClosedWiz", text)
 
 
+class BuilderAttribution(unittest.TestCase):
+    def _run_builder(self, body, *, via_stdin=False):
+        if via_stdin:
+            return subprocess.run(
+                [sys.executable, "-I", str(CHECK), "check-builder", "--body-file", "-"],
+                cwd=ROOT, input=body, capture_output=True, text=True, timeout=120,
+            )
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".md", delete=False) as fh:
+            fh.write(body)
+            path = Path(fh.name)
+        try:
+            return run("check-builder", "--body-file", str(path), cwd=ROOT)
+        finally:
+            path.unlink(missing_ok=True)
+
+    def test_pr_template_and_agents_md_require_builder_family_attribution(self):
+        template_path = ROOT / ".github" / "pull_request_template.md"
+        self.assertTrue(template_path.is_file(), f"missing {template_path}")
+        template = template_path.read_text(encoding="utf-8")
+        self.assertRegex(template, r"(?m)^## Builder\s*$")
+        self.assertRegex(template, r"(?m)^Builder:\s+")
+        checklist_lines = [line for line in template.splitlines() if line.lstrip().startswith("- [ ]")]
+        self.assertTrue(
+            any("Builder:" in line and "Built-by:" in line and "non-merge commit" in line.lower()
+                for line in checklist_lines),
+            "PR template checklist must explain where Builder: and Built-by: belong",
+        )
+        self.assertNotRegex(template, r"\bthr_[A-Za-z0-9_-]+")
+
+        raw_result = self._run_builder(template)
+        self.assertEqual(raw_result.returncode, 1, raw_result.stdout + raw_result.stderr)
+        self.assertIn("check-builder: refused", raw_result.stdout + raw_result.stderr)
+        for replacement in ("Builder: Cursor / Claude Opus 5.5", "Builder: human"):
+            filled = re.sub(r"(?m)^Builder:.*$", replacement, template, count=1)
+            filled_result = self._run_builder(filled)
+            self.assertEqual(filled_result.returncode, 0, filled_result.stdout + filled_result.stderr)
+            self.assertIn("check-builder: ok", filled_result.stdout)
+
+        agents_path = ROOT / "AGENTS.md"
+        self.assertTrue(agents_path.is_file(), f"missing {agents_path}")
+        agents = agents_path.read_text(encoding="utf-8")
+        self.assertRegex(agents, r"(?i)pull request description[^\n]*Builder:")
+        self.assertRegex(agents, r"(?i)commit[^\n]*Built-by:[^\n]*non-merge commit")
+        self.assertIn("noreply", agents.lower())
+        self.assertIn("docs/agents/fleet.md", agents)
+        self.assertIn("check-builder --body-file pr-body.md", agents)
+        self.assertNotIn("--body-file <", agents)
+        self.assertNotRegex(agents, r"\bthr_[A-Za-z0-9_-]+")
+        sh_blocks = re.findall(r"```sh\n(.*?)```", agents, flags=re.S)
+        self.assertTrue(sh_blocks, "AGENTS.md must include a sh command block")
+        for block in sh_blocks:
+            syntax = subprocess.run(["bash", "-n"], input=block, capture_output=True, text=True, timeout=30)
+            self.assertEqual(syntax.returncode, 0, syntax.stderr)
+
+    def test_check_builder_rejects_missing_placeholder_or_harness_only_bodies(self):
+        bad_bodies = (
+            ("missing-cursor-body",
+             "<!-- CURSOR_AGENT_PR_BODY_BEGIN -->\n## My listing\nFive daily deals.\n<!-- CURSOR_AGENT_PR_BODY_END -->\n",
+             False),
+            ("unfilled-template",
+             (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8"),
+             False),
+            ("harness-only-cursor", "## Builder\n\nBuilder: Cursor\n", False),
+            ("harness-only-cursor-agent", "## Builder\n\nBuilder: Cursor Agent\n", False),
+            ("harness-only-antigravity", "Builder: Antigravity\n", True),
+            ("harness-only-google-antigravity", "## Builder\n\nBuilder: Google Antigravity\n", True),
+            ("ambiguous-two-families-same-line", "## Builder\n\nBuilder: Claude / GPT\n", True),
+            ("ambiguous-harness-and-two-families",
+             "## Builder\n\nBuilder: Cursor / Claude Opus 5.5 + Gemini 4 Neon\n", True),
+            ("non-exact-human-prefix", "## Builder\n\nBuilder: not human\n", True),
+            ("non-exact-human-with-model", "## Builder\n\nBuilder: human / Claude Opus 5.5\n", True),
+            ("non-exact-human-with-harness", "## Builder\n\nBuilder: human (Cursor)\n", True),
+            ("conflicting-families-across-lines",
+             "## Builder\n\nBuilder: Cursor / Claude Opus 5.5\n\nBuilt-by: gpt-6.2-sol\n", True),
+            ("conflicting-human-and-model-across-lines",
+             "## Builder\n\nBuilder: human\n\nBuilt-by: claude-opus-5-5\n", True),
+            ("fenced-only", "## Summary\n\n```md\nBuilder: Claude Opus 5.5\n```\n", False),
+            ("unclosed-fence", "## Summary\n\n```md\nBuilder: Claude Opus 5.5\n", True),
+            ("indented-code-block", "## Summary\n\n    Builder: Claude Opus 5.5\n", True),
+            ("html-comment-only", "<!-- Builder: Claude Opus 5.5 -->\n## My listing\nOne listing.\n", False),
+            ("unclosed-html-comment", "<!--\nBuilder: Claude\n", True),
+            ("unclosed-html-comment-with-heading",
+             "<!-- forgot to close\n## Builder\nBuilder: Claude Opus 5.5\n", True),
+            ("closed-comment-then-fenced-builder",
+             "<!-- note -->\n```\nBuilder: Claude Opus 5.5\n```\n", True),
+            ("mixed-placeholder", "Builder: Claude Opus 5.5\nBuilder: <human, or model>\n", False),
+        )
+        for label, body, via_stdin in bad_bodies:
+            with self.subTest(case=label):
+                result = self._run_builder(body, via_stdin=via_stdin)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("check-builder: refused", result.stdout + result.stderr)
+
+    def test_check_builder_accepts_human_or_recognized_model_families(self):
+        good_bodies = (
+            ("human", "## Builder\n\nBuilder: human\n", False),
+            ("human-case-insensitive", "## Builder\n\nBuilder: Human\n", True),
+            ("cursor-claude", "## Builder\n\nBuilder: Cursor / Claude Opus 5.5\n", False),
+            ("antigravity-claude", "## Builder\n\nBuilder: Google Antigravity, Claude Opus 5.5\n", True),
+            ("codex", "## Facts\n\n- Builder: OpenAI Codex (gpt-6.2-sol)\n", False),
+            ("gemini", "## Builder\n\nBuilder: Google Antigravity, Gemini 4 Neon, High\n", False),
+            ("consistent-builder-and-built-by",
+             "## Builder\n\nBuilder: Google Antigravity, Gemini 4 Neon, High\n\nBuilt-by: gemini-4-neon\n", True),
+            ("cursor-grok", "## Builder\n\nBuilder: Cursor / Grok 4.7 High\n", False),
+            ("built-by", "## My listing\n\nBuilt-by: claude-opus-5-5\n", False),
+            ("fenced-comment-markers-around-visible-builder",
+             "```html\n<!-- example opener\n```\nBuilder: Claude Opus 5.5\n```html\nexample closer -->\n```\n",
+             True),
+            ("fence-inside-html-comment-before-visible-builder",
+             "<!--\n```\n-->\nBuilder: Claude Opus 5.5\n", True),
+            ("inline-code-comment-opener-before-visible-builder",
+             "Avoid leaving `<!--` unclosed.\n\nBuilder: Claude Opus 5.5\n", True),
+            ("inline-comments-same-line-visible-builder",
+             "<!-- note --> Builder: Claude Opus 5.5 <!-- trailing -->\n", True),
+        )
+        for label, body, via_stdin in good_bodies:
+            with self.subTest(case=label):
+                result = self._run_builder(body, via_stdin=via_stdin)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("check-builder: ok", result.stdout)
+
+
 class _Body:
     def __init__(self, payload, status=200):
         self._payload = payload

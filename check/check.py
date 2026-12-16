@@ -58,6 +58,21 @@ BIDI_LTR = {"L", "EN", "ES", "CS", "ET", "ON", "BN", "NSM"}
 KIT = re.compile(r"openwizdev/OpenWiz@[0-9a-f]{40}")
 DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 CLONE_TIMEOUT = 300
+FENCE_OPEN = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$")
+BUILDER_LINE = re.compile(r"^[ ]{0,3}(?:[-*][ \t]+)?(?:Builder|Built-by):[ \t]+(\S.*)$", re.I)
+BUILDER_HUMAN = re.compile(r"(?<![A-Za-z0-9])human(?![A-Za-z0-9])", re.I)
+BUILDER_FAMILIES = (
+    ("claude", re.compile(r"(?<![A-Za-z0-9])(?:claude|anthropic|opus|sonnet|fable|haiku)(?![A-Za-z0-9])", re.I)),
+    ("openai", re.compile(r"(?<![A-Za-z0-9])(?:codex|openai|gpt|sol)(?![A-Za-z0-9])", re.I)),
+    ("gemini", re.compile(r"(?<![A-Za-z0-9])(?:gemini|neon)(?![A-Za-z0-9])", re.I)),
+    ("grok", re.compile(r"(?<![A-Za-z0-9])(?:grok|xai)(?![A-Za-z0-9])", re.I)),
+    ("deepseek", re.compile(r"(?<![A-Za-z0-9])deepseek(?![A-Za-z0-9])", re.I)),
+    ("qwen", re.compile(r"(?<![A-Za-z0-9])qwen(?![A-Za-z0-9])", re.I)),
+    ("kimi", re.compile(r"(?<![A-Za-z0-9])kimi(?![A-Za-z0-9])", re.I)),
+    ("glm", re.compile(r"(?<![A-Za-z0-9])glm(?![A-Za-z0-9])", re.I)),
+    ("llama", re.compile(r"(?<![A-Za-z0-9])llama(?![A-Za-z0-9])", re.I)),
+    ("mistral", re.compile(r"(?<![A-Za-z0-9])mistral(?![A-Za-z0-9])", re.I)),
+)
 
 FALSE_VERIFIED_FIX = "drop status to listed, or add the proof"
 RECEIPT_KEYS = {"receipt"}
@@ -806,6 +821,113 @@ def cmd_review(args):
     return code
 
 
+def _visible_markdown_lines(body):
+    visible, fence, in_comment = [], None, False
+    for raw_line in (body or "").splitlines():
+        if fence is not None:
+            stripped = raw_line.lstrip(" ")
+            if len(raw_line) - len(stripped) <= 3 and stripped.startswith(fence) and stripped.strip(fence[0]).strip(" \t") == "":
+                fence = None
+            continue
+        if not in_comment:
+            open_match = FENCE_OPEN.match(raw_line)
+            if open_match and (open_match.group(1)[0] == "~" or "`" not in open_match.group(2)):
+                fence = open_match.group(1)
+                continue
+        out, i, n = [], 0, len(raw_line)
+        while i < n:
+            if in_comment:
+                end = raw_line.find("-->", i)
+                if end == -1:
+                    break
+                in_comment = False
+                i = end + 3
+            elif raw_line.startswith("<!--", i):
+                in_comment = True
+                i += 4
+            elif raw_line[i] == "`":
+                j = i
+                while j < n and raw_line[j] == "`":
+                    j += 1
+                ticks = raw_line[i:j]
+                k, close = j, -1
+                while k < n:
+                    pos = raw_line.find(ticks, k)
+                    if pos == -1:
+                        break
+                    after = pos + len(ticks)
+                    if (pos == 0 or raw_line[pos - 1] != "`") and (after == n or raw_line[after] != "`"):
+                        close = after
+                        break
+                    k = pos + 1
+                if close != -1:
+                    out.append(raw_line[i:close])
+                    i = close
+                else:
+                    out.append(ticks)
+                    i = j
+            else:
+                out.append(raw_line[i])
+                i += 1
+        visible.append("".join(out))
+    return visible
+
+
+def _builder_designation(value):
+    if value.casefold() == "human":
+        return "human", None
+    if BUILDER_HUMAN.search(value):
+        return None, "human attribution must be the exact value 'human'"
+    families = [family for family, pattern in BUILDER_FAMILIES if pattern.search(value)]
+    if not families:
+        return None, (
+            "Builder: line names no recognized model family or exact 'human' "
+            "(harness-only names like Cursor or Antigravity are not enough)"
+        )
+    if len(families) > 1:
+        return None, f"Builder: line names multiple model families ({', '.join(families)}); name one model family or 'human'"
+    return families[0], None
+
+
+def check_builder_body(body):
+    values = []
+    for line in _visible_markdown_lines(body):
+        found = BUILDER_LINE.fullmatch(line.rstrip())
+        if found:
+            values.append(found.group(1).strip())
+    if not values:
+        return "missing a Builder: line naming human or a recognized model family"
+    if any("<" in value and ">" in value for value in values):
+        return "Builder: line still has an unfilled placeholder"
+    designations = []
+    for value in values:
+        designation, problem = _builder_designation(value)
+        if problem:
+            return problem
+        if designation not in designations:
+            designations.append(designation)
+    if len(designations) > 1:
+        return f"conflicting Builder/Built-by designations ({', '.join(designations)}); name one model family or 'human'"
+    return None
+
+
+def cmd_check_builder(args):
+    if args.body_file == "-":
+        body = sys.stdin.read()
+    else:
+        try:
+            body = Path(args.body_file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"check-builder: refused, could not read body file ({type(error).__name__})")
+            return 1
+    problem = check_builder_body(body)
+    if problem:
+        print(f"check-builder: refused, {problem}")
+        return 1
+    print("check-builder: ok")
+    return 0
+
+
 def cmd_changed_skills(args):
     root = Path.cwd()
     diff = git(root, "diff", "--name-only", "--no-renames", "--diff-filter=AMT", args.base, "HEAD", "--", "listings")
@@ -864,6 +986,9 @@ def main(argv):
     changed = commands.add_parser("changed-skills", help="print skill listings added or changed since a commit")
     changed.add_argument("base")
     changed.set_defaults(run=cmd_changed_skills)
+    builder = commands.add_parser("check-builder", help="check that a pull request body names human or a model family")
+    builder.add_argument("--body-file", required=True, help="markdown file with the pull request body, or - for stdin")
+    builder.set_defaults(run=cmd_check_builder)
     args = parser.parse_args(argv)
     return args.run(args)
 
