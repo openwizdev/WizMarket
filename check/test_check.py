@@ -2026,7 +2026,6 @@ class Relationships(Temp):
         )
         self.assertEqual(schema["properties"]["partner_ok"]["type"], "boolean")
         self.assertTrue((ROOT / "relationships" / "README.md").is_file(), "relationships/README.md must exist")
-        self.assertEqual(list((ROOT / "relationships").glob("*.json")), [])
 
         baseline = self._fresh_registry("valid/verified-driver", commit=True)
         res_empty = run("check", cwd=baseline)

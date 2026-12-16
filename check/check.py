@@ -29,6 +29,7 @@ RELATIONSHIP_ID = re.compile(RELATIONSHIP_PROPS["id"]["pattern"])
 RELATIONSHIP_VALUES = tuple(RELATIONSHIP_PROPS["relationship"]["enum"])
 RELATIONSHIP_DISCLOSURE = re.compile(RELATIONSHIP_PROPS["disclosure"]["pattern"])
 RELATIONSHIP_RECORDED_AT = re.compile(RELATIONSHIP_PROPS["recorded_at"]["pattern"])
+RELATIONSHIP_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b")
 FEATURED_MIN = V3_SCHEMA["$defs"]["listing_fields"]["properties"]["featured"]["minimum"]
 PACKAGE_SCHEMA = V2_SCHEMA["properties"]["package"]
 KEY_HOST_SCHEMA = V2_SCHEMA["properties"]["key_host"]
@@ -519,9 +520,10 @@ def scan_private(failures, path, data, referenced):
             texts += [("a decoded value", value) for value in strings(parse_json(data)[0])]
         except ValueError:
             pass
+    patterns = [*PRIVATE, ("an email address", RELATIONSHIP_EMAIL)] if path.startswith("relationships/") else PRIVATE
     found = set()
     for where, value in texts:
-        for label, pattern in PRIVATE:
+        for label, pattern in patterns:
             if label not in found and pattern.search(value):
                 found.add(label)
                 failures.add(path, *where_fix(f"{where} holds what looks like {label}"))
