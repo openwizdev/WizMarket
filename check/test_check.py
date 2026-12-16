@@ -1987,6 +1987,292 @@ def _catches(reason):
     return mark
 
 
+class CheckCommits(Temp):
+    NOREPLY_AUTHOR = ("Synthetic Bot", "356443998+openwiz[bot]@users.noreply.github.com")
+    NOREPLY_HUMAN = ("Synthetic Human", "123456+synthetic-human@users.noreply.github.com")
+
+    def _repo(self):
+        repo = Path(tempfile.mkdtemp(dir=self.tmp))
+        self._git(repo, "init", "-q", "-b", "main")
+        base = self._commit(
+            repo,
+            {"README.md": "base\n"},
+            "initial base commit",
+            author=self.NOREPLY_HUMAN,
+            committer=self.NOREPLY_HUMAN,
+        )
+        return repo, base
+
+    def _git(self, repo, *args, author=None, committer=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env["HOME"] = str(self.tmp)
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        if author:
+            env["GIT_AUTHOR_NAME"], env["GIT_AUTHOR_EMAIL"] = author
+        if committer:
+            env["GIT_COMMITTER_NAME"], env["GIT_COMMITTER_EMAIL"] = committer
+        result = subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "-C", str(repo), *args],
+            env=env, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, f"git {' '.join(args)} failed: {result.stderr}")
+        return result.stdout.strip()
+
+    def _commit(self, repo, files, message, author=None, committer=None):
+        author = author or self.NOREPLY_AUTHOR
+        committer = committer or author
+        for rel, content in files.items():
+            self.write(repo / rel, content)
+        self._git(repo, "add", "-A")
+        self._git(repo, "commit", "-q", "--allow-empty", "-m", message, author=author, committer=committer)
+        return self._git(repo, "rev-parse", "HEAD")
+
+    def _run_commits(self, repo, base, body, *, rev="HEAD", via_stdin=False, omit_rev=False):
+        args = ["check-commits", "--base", base]
+        if not omit_rev:
+            args += ["--rev", rev]
+        if via_stdin:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            return subprocess.run(
+                [sys.executable, "-I", str(CHECK), *args, "--body-file", "-"],
+                cwd=repo, input=body, capture_output=True, text=True, env=env, timeout=60,
+            )
+        body_path = Path(tempfile.mkdtemp(dir=self.tmp)) / "pr-body.md"
+        body_path.write_text(body, encoding="utf-8")
+        return run(*args, "--body-file", str(body_path), cwd=repo)
+
+    @_catches("catches: non-noreply author or committer emails passing WizMarket CI or leaking offending emails in diagnostics")
+    def test_c3_rejects_non_noreply_emails_without_echoing_address(self):
+        cases = (
+            ("vendor-author-and-committer", ("Bot", "agent@vendor.example"), ("Bot", "agent@vendor.example"), "author"),
+            ("vendor-committer-only", self.NOREPLY_AUTHOR, ("Bot", "agent@vendor.example"), "committer"),
+            ("github-noreply-as-author", ("Bot", "noreply@github.com"), self.NOREPLY_AUTHOR, "author"),
+            ("zero-id-noreply", ("Bot", "0+bot@users.noreply.github.com"), self.NOREPLY_AUTHOR, "author"),
+            ("lookalike-domain", ("Bot", "bot@users.noreply.github.com.evil.example"), self.NOREPLY_AUTHOR, "author"),
+        )
+        for label, author, committer, expected_role in cases:
+            with self.subTest(case=label):
+                repo, base = self._repo()
+                sha = self._commit(
+                    repo,
+                    {"a.txt": f"{label}\n"},
+                    "add listing\n\nBuilt-by: grok-4.7\n",
+                    author=author,
+                    committer=committer,
+                )
+                result = self._run_commits(repo, base, "Builder: Cursor / Grok 4.7\n", via_stdin=True)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn("check-commits: refused", output)
+                self.assertIn(sha[:12], output)
+                self.assertIn(expected_role, output)
+                self.assertNotIn(author[1], output)
+                self.assertNotIn(committer[1], output)
+                self.assertNotIn("vendor.example", output)
+
+    @_catches("catches: GitHub noreply author/committer variants or committer-only noreply@github.com being falsely rejected")
+    def test_c3_accepts_github_noreply_variants_and_committer_noreply_github(self):
+        cases = (
+            ("id-bot-noreply", self.NOREPLY_AUTHOR, self.NOREPLY_AUTHOR),
+            ("id-user-noreply", self.NOREPLY_HUMAN, self.NOREPLY_HUMAN),
+            ("plain-user-noreply", ("User", "octocat@users.noreply.github.com"), ("User", "octocat@users.noreply.github.com")),
+            ("github-web-committer", self.NOREPLY_HUMAN, ("GitHub", "noreply@github.com")),
+        )
+        for label, author, committer in cases:
+            with self.subTest(case=label):
+                repo, base = self._repo()
+                self._commit(
+                    repo,
+                    {"a.txt": f"{label}\n"},
+                    "add listing\n\nBuilt-by: gemini-4-neon\n",
+                    author=author,
+                    committer=committer,
+                )
+                result = self._run_commits(repo, base, "Builder: Google Antigravity, Gemini 4 Neon\n")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("check-commits: ok", result.stdout)
+
+    @_catches("catches: agent PR non-merge commits missing or faking Built-by/Fixed-by trailers passing CI")
+    def test_agent_pr_requires_recognized_trailer_on_non_merge_commits(self):
+        bad_messages = (
+            ("no-trailer", "daily deals update\n"),
+            ("trailer-without-blank-line", "daily deals update\nBuilt-by: grok-4.7\n"),
+            ("trailer-in-earlier-paragraph", "daily deals update\n\nBuilt-by: grok-4.7\n\nTrailing prose paragraph.\n"),
+            ("harness-only-cursor", "daily deals update\n\nBuilt-by: cursor\n"),
+            ("harness-only-antigravity", "daily deals update\n\nBuilt-by: antigravity\n"),
+            ("human-trailer-on-agent-pr", "daily deals update\n\nBuilt-by: human\n"),
+            ("placeholder-trailer", "daily deals update\n\nBuilt-by: <model>\n"),
+        )
+        for label, message in bad_messages:
+            with self.subTest(case=label):
+                repo, base = self._repo()
+                sha = self._commit(repo, {"a.txt": f"{label}\n"}, message)
+                result = self._run_commits(repo, base, "Builder: Cursor / Grok 4.7\n", via_stdin=True)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn("check-commits: refused", output)
+                self.assertIn(sha[:12], output)
+
+        good_messages = (
+            ("built-by-claude", "add listing\n\nBuilt-by: claude-opus-5-5\nRequested-by: Wiz (Delivery)\n"),
+            ("fixed-by-gpt", "fix listing\n\nFixed-by: gpt-6.2-sol\n"),
+            ("built-by-grok", "add listing\n\nBuilt-by: grok-4.7\n"),
+            ("built-by-gemini", "add listing\n\nBuilt-by: gemini-4-neon\n"),
+        )
+        for label, message in good_messages:
+            with self.subTest(good=label):
+                repo, base = self._repo()
+                self._commit(repo, {"a.txt": f"{label}\n"}, message)
+                result = self._run_commits(repo, base, "Builder: OpenAI Codex (gpt-6.2-sol)\n", omit_rev=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("check-commits: ok", result.stdout)
+
+    @_catches("catches: merge commits being falsely refused for missing trailers or bypassing C3 email checks")
+    def test_merge_commits_skip_trailer_check_but_keep_c3_check(self):
+        repo, base = self._repo()
+        self._git(repo, "checkout", "-q", "-b", "feature")
+        self._commit(repo, {"feat.txt": "feature\n"}, "feature work\n\nBuilt-by: gemini-4-neon\n")
+        self._git(repo, "checkout", "-q", "main")
+        new_base = self._commit(repo, {"main.txt": "main update\n"}, "main work", author=self.NOREPLY_HUMAN)
+        self._git(repo, "checkout", "-q", "feature")
+        self._git(
+            repo, "merge", "-q", "--no-ff", "main", "-m", "Merge branch 'main' into feature",
+            author=self.NOREPLY_HUMAN, committer=("GitHub", "noreply@github.com"),
+        )
+        ok = self._run_commits(repo, new_base, "Builder: Google Antigravity, Gemini 4 Neon\n", via_stdin=True)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+        # A merge commit with a non-noreply author must still fail C3.
+        self._git(repo, "checkout", "-q", "main")
+        newer_base = self._commit(repo, {"main2.txt": "main 2\n"}, "main work 2", author=self.NOREPLY_HUMAN)
+        self._git(repo, "checkout", "-q", "feature")
+        self._git(
+            repo, "merge", "-q", "--no-ff", "main", "-m", "Merge main with bad email",
+            author=("Bad Merger", "merger@vendor.example"), committer=("GitHub", "noreply@github.com"),
+        )
+        bad = self._run_commits(repo, newer_base, "Builder: Google Antigravity, Gemini 4 Neon\n", via_stdin=True)
+        output = bad.stdout + bad.stderr
+        self.assertEqual(bad.returncode, 1, output)
+        self.assertIn("author", output)
+        self.assertNotIn("merger@vendor.example", output)
+
+    @_catches("catches: Builder: human exemption failing for real humans or being smuggled via malformed/conflicting PR bodies")
+    def test_human_exemption_and_anti_bypass_boundaries(self):
+        repo, base = self._repo()
+        self._commit(repo, {"human.txt": "hi\n"}, "plain human commit without trailer", author=self.NOREPLY_HUMAN)
+
+        for label, body in (("exact-human", "Builder: human\n"), ("case-insensitive-human", "## Builder\n\nBuilder: Human\n")):
+            with self.subTest(human=label):
+                ok = self._run_commits(repo, base, body, via_stdin=True)
+                self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+        # Malformed, missing, hidden, or conflicting human lines must NOT bypass trailer enforcement.
+        for label, body in (
+            ("empty-body", ""),
+            ("missing-builder", "## Summary\nNo builder line.\n"),
+            ("html-comment-human", "<!-- Builder: human -->\n"),
+            ("fenced-human", "```md\nBuilder: human\n```\n"),
+            ("non-exact-human", "Builder: human (Cursor)\n"),
+            ("conflicting-human-and-agent", "Builder: human\nBuilt-by: claude-opus-5-5\n"),
+        ):
+            with self.subTest(bypass=label):
+                bad = self._run_commits(repo, base, body, via_stdin=True)
+                self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+                self.assertIn("check-commits: refused", bad.stdout + bad.stderr)
+
+        # Builder: human must still enforce C3 commit emails.
+        repo2, base2 = self._repo()
+        self._commit(repo2, {"human.txt": "bad\n"}, "human commit", author=("Human", "person@personal.example"))
+        bad_c3 = self._run_commits(repo2, base2, "Builder: human\n", via_stdin=True)
+        output = bad_c3.stdout + bad_c3.stderr
+        self.assertEqual(bad_c3.returncode, 1, output)
+        self.assertNotIn("person@personal.example", output)
+
+    @_catches("catches: empty range, unreadable body file, or invalid base/rev crashing or failing open")
+    def test_empty_range_and_failure_paths_fail_closed(self):
+        repo, base = self._repo()
+        marker = repo / "untouched.txt"
+        marker.write_text("keep\n", encoding="utf-8")
+
+        empty = self._run_commits(repo, base, "Builder: Google Antigravity, Gemini 4 Neon\n", rev=base)
+        self.assertEqual(empty.returncode, 0, empty.stdout + empty.stderr)
+        self.assertIn("0 commits checked", empty.stdout)
+
+        missing_body = run("check-commits", "--base", base, "--rev", "HEAD", "--body-file", str(self.tmp / "missing.md"), cwd=repo)
+        self.assertEqual(missing_body.returncode, 1, missing_body.stdout + missing_body.stderr)
+        self.assertIn("check-commits: refused", missing_body.stdout + missing_body.stderr)
+
+        bad_base = self._run_commits(repo, "e" * 40, "Builder: human\n")
+        self.assertEqual(bad_base.returncode, 1, bad_base.stdout + bad_base.stderr)
+        self.assertIn("check-commits: refused", bad_base.stdout + bad_base.stderr)
+
+        flag_base = self._run_commits(repo, "--all", "Builder: human\n")
+        self.assertEqual(flag_base.returncode, 1, flag_base.stdout + flag_base.stderr)
+        self.assertIn("check-commits: refused", flag_base.stdout + flag_base.stderr)
+
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep\n")
+
+    @_catches("catches: check.yml missing check-commits wiring, unsafe ${{ }} shell interpolation, or broken base-revision fallback")
+    def test_workflow_wires_check_commits_safely_with_env_and_fallback(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertRegex(text, r"pull_request:\s*\n(?:[ ]+#.*\n)*[ ]+types:\s*\[opened,\s*synchronize,\s*reopened,\s*edited\]")
+        self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", text)
+
+        steps = workflow_steps()
+        check_commit_steps = [s for s in steps["check"] if "check-commits" in s["run"]]
+        self.assertEqual(len(check_commit_steps), 1, "check job must run check-commits in one step")
+        step_run = check_commit_steps[0]["run"]
+        self.assertIn("../trusted/check/check.py", step_run)
+        self.assertIn("--body-file -", step_run)
+        self.assertNotIn("${{", step_run, "PR body must come from env, never ${{ }} shell interpolation")
+
+        cand_steps = [s for s in steps["candidate-check"] if "check-commits" in s["run"]]
+        self.assertEqual(len(cand_steps), 1, "candidate-check must run check-commits when gate changes")
+        self.assertNotIn("${{", cand_steps[0]["run"])
+
+        # Execute the actual check job step script on a synthetic repo:
+        # 1) Old base check without check-commits -> exits 0 with fallback notice.
+        work = self.tmp / "wf"
+        repo = work / "candidate"
+        trusted = work / "trusted/check"
+        repo.mkdir(parents=True)
+        trusted.mkdir(parents=True)
+        self._git(repo, "init", "-q", "-b", "main")
+        base = self._commit(repo, {"README.md": "base\n"}, "base", author=self.NOREPLY_HUMAN)
+        self._commit(repo, {"a.txt": "ok\n"}, "work\n\nBuilt-by: gemini-4-neon\n")
+
+        old_check = trusted / "check.py"
+        old_check.write_text("import sys\nprint('usage: check.py {check,index,check-builder}')\n", encoding="utf-8")
+        tricky_body = "-n $(echo INJECTED) `uname` 'quotes' \"double\"\n\nBuilder: Google Antigravity, Gemini 4 Neon\n"
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.tmp), "RECEIPT_BASE": base, "PR_BODY": tricky_body}
+        fallback = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_run],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(fallback.returncode, 0, fallback.stdout + fallback.stderr)
+        self.assertIn("no check-commits", fallback.stdout)
+        self.assertNotIn("INJECTED", fallback.stdout)
+
+        # 2) Current check.py in trusted/ -> passes on valid commits and refuses bad commits without shell expansion.
+        shutil.copy2(CHECK, old_check)
+        passed = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_run],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+        self.assertIn("check-commits: ok", passed.stdout)
+        self.assertNotIn("INJECTED", passed.stdout)
+
+        self._commit(repo, {"b.txt": "bad\n"}, "no trailer commit")
+        failed = subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_run],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(failed.returncode, 1, failed.stdout + failed.stderr)
+        self.assertIn("check-commits: refused", failed.stdout + failed.stderr)
+
+
 class Relationships(Temp):
     def _fresh_registry(self, *folders, commit=False):
         reg = Path(tempfile.mkdtemp(dir=self.tmp))
