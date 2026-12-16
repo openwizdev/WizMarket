@@ -2163,7 +2163,7 @@ class Relationships(Temp):
         self.assertEqual(res_file.returncode, 1, res_file.stdout)
         self.assertIn("must be a folder, not a file, link or submodule", res_file.stdout)
 
-    @_catches("catches: secrets, private ids, or machine paths leaking through relationships files (raw or JSON-escaped) or a failed relationship check corrupting listings on retry")
+    @_catches("catches: secrets, private ids, machine paths, or personal email addresses leaking through relationships files (raw or JSON-escaped, working tree or committed --rev HEAD) or a failed relationship check corrupting listings on retry")
     def test_relationship_privacy_scan_and_safe_retry_after_broken_sidecar(self):
         token = "gh" + "p_" + "A1b2" * 9
         private_cases = (
@@ -2177,6 +2177,14 @@ class Relationships(Temp):
                 '"partner_ok":true,"recorded_at":"2026-12-16T00:00:00Z"}',
                 "a machine path",
             ),
+            ("raw-email", json.dumps(self._sample(disclosure="Contact person@example.com for partner details.")), "an email address"),
+            (
+                "json-escaped-email",
+                '{"id":"example-driver","relationship":"partner",'
+                '"disclosure":"Contact person\\u0040example.com for partner details.",'
+                '"partner_ok":true,"recorded_at":"2026-12-16T00:00:00Z"}',
+                "an email address",
+            ),
         )
         for label, payload, expected in private_cases:
             with self.subTest(case=label):
@@ -2185,12 +2193,25 @@ class Relationships(Temp):
                 result = run("check", cwd=reg)
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(expected, result.stdout)
+                if "email" in label:
+                    git(reg, "init", "-q", "-b", "main")
+                    git(reg, "add", "-A")
+                    git(reg, "commit", "-q", "-m", "email disclosure")
+                    rev = run("check", "--rev", "HEAD", cwd=reg)
+                    self.assertEqual(rev.returncode, 1, rev.stdout)
+                    self.assertIn(expected, rev.stdout)
 
         reg_readme = self._fresh_registry("valid/verified-driver", commit=False)
         self.write(reg_readme / "relationships/README.md", f"Private token {token}\n")
         res_readme = run("check", cwd=reg_readme)
         self.assertEqual(res_readme.returncode, 1, res_readme.stdout)
         self.assertIn("a token", res_readme.stdout)
+
+        reg_readme_email = self._fresh_registry("valid/verified-driver", commit=False)
+        self.write(reg_readme_email / "relationships/README.md", "Contact person@example.com\n")
+        res_readme_email = run("check", cwd=reg_readme_email)
+        self.assertEqual(res_readme_email.returncode, 1, res_readme_email.stdout)
+        self.assertIn("an email address", res_readme_email.stdout)
 
         reg_retry = self._fresh_registry("valid/verified-driver", commit=False)
         listing_path = reg_retry / "listings/example-driver.json"
@@ -2205,6 +2226,27 @@ class Relationships(Temp):
         passed = run("check", cwd=reg_retry)
         self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
         self.assertEqual(listing_path.read_bytes(), listing_before)
+
+    @_catches("catches: test_valid_relationship_files_and_empty_baseline_pass failing once the live repository contains a valid relationships/<id>.json sidecar")
+    def test_live_tree_with_valid_sidecar_does_not_break_relationship_tests(self):
+        copy = Path(tempfile.mkdtemp(dir=self.tmp))
+        for folder in ("check", "schema", "relationships", "fixtures"):
+            shutil.copytree(ROOT / folder, copy / folder)
+        self.write(
+            copy / "relationships/example-driver.json",
+            json.dumps(self._sample(), indent=2) + "\n",
+        )
+        result = subprocess.run(
+            [
+                sys.executable, "-I", str(copy / "check" / "test_check.py"),
+                "Relationships.test_valid_relationship_files_and_empty_baseline_pass",
+            ],
+            cwd=copy,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class _Body:
