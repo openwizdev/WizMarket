@@ -2319,8 +2319,11 @@ class Mcp(Temp):
         self.write(baseline / "mcp/README.md", "# MCP server records\n")
         self._commit(baseline, "readme only")
         after = (run("check", cwd=baseline), run("check", "--rev", "HEAD", cwd=baseline), run("index", cwd=baseline))
-        self.assertEqual([(r.returncode, r.stdout, r.stderr) for r in after],
-                         [(r.returncode, r.stdout, r.stderr) for r in before])
+        self.assertEqual([(r.returncode, r.stdout, r.stderr) for r in after[:2]],
+                         [(r.returncode, r.stdout, r.stderr) for r in before[:2]])
+        index_before, index_after = (r.stdout.replace(json.loads(r.stdout)["commit"], "<head>") for r in (before[2], after[2]))
+        self.assertEqual((after[2].returncode, index_after), (0, index_before))
+        self.assertIn('"commit": "<head>"', index_after)
 
         for label, record in (("stdio", self._stdio()), ("http", self._http()),
                               ("stdio-no-args-no-env", self._stdio(args=[], env_names=[], touches=[], scope_hint="user")),

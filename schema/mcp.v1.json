@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/openwizdev/WizMarket/blob/main/schema/mcp.v1.json",
+  "title": "WizMarket mcp v1: one mcp/<id>.json file",
+  "description": "Records how to run one verified listing's MCP server, so an installer can wire it later. Names environment variables, never their values. check/check.py also checks no repeated keys, that the file name matches id, that id names a verified listing in listings/<id>.json, that url is an https URL as the listing contract defines, that no field looks like it holds a secret value, and public-only privacy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "transport",
+    "env_names",
+    "scope_hint",
+    "touches"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(?![\\s\\S]*\\n)[a-z0-9-]{2,40}$"
+    },
+    "transport": {
+      "type": "string",
+      "enum": [
+        "stdio",
+        "http"
+      ]
+    },
+    "command": {
+      "description": "The program to start for transport stdio: one word, no space, not a flag.",
+      "type": "string",
+      "pattern": "^(?!-)[^\\s\\u0000-\\u001F\\u007F-\\u009F]{1,200}$"
+    },
+    "args": {
+      "description": "The program's arguments for transport stdio, one list item per argument.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]{1,500}$"
+      }
+    },
+    "url": {
+      "description": "The server's endpoint for transport http.",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "env_names": {
+      "description": "Names of the environment variables the server reads. Names only, never values.",
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+      }
+    },
+    "scope_hint": {
+      "type": "string",
+      "enum": [
+        "project",
+        "user"
+      ]
+    },
+    "touches": {
+      "description": "What the server can reach, for the install card.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "repos",
+          "network",
+          "secrets",
+          "money"
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "transport": {
+            "const": "stdio"
+          }
+        },
+        "required": [
+          "transport"
+        ]
+      },
+      "then": {
+        "required": [
+          "command",
+          "args"
+        ],
+        "not": {
+          "required": [
+            "url"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "transport": {
+            "const": "http"
+          }
+        },
+        "required": [
+          "transport"
+        ]
+      },
+      "then": {
+        "required": [
+          "url"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "command"
+              ]
+            },
+            {
+              "required": [
+                "args"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
