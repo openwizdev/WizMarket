@@ -1980,6 +1980,222 @@ class BuilderAttribution(unittest.TestCase):
                 self.assertIn("check-builder: ok", result.stdout)
 
 
+def _catches(reason):
+    def mark(fn):
+        fn._catches = reason
+        return fn
+    return mark
+
+
+class Relationships(Temp):
+    def _sample(self, **overrides):
+        record = {
+            "id": "example-driver",
+            "relationship": "partner",
+            "disclosure": "OpenWiz and Example Driver co-maintain the integration.",
+            "partner_ok": True,
+            "recorded_at": "2026-12-16T00:00:00Z",
+        }
+        record.update(overrides)
+        return record
+
+    @_catches("catches: check.py failing on a valid relationships/<id>.json sidecar, rejecting relationships/README.md, or breaking the empty-relationships baseline")
+    def test_valid_relationship_files_and_empty_baseline_pass(self):
+        schema_path = ROOT / "schema" / "relationship.v1.json"
+        self.assertTrue(schema_path.is_file(), "schema/relationship.v1.json must exist")
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema.get("additionalProperties"), False)
+        self.assertEqual(
+            schema.get("required"),
+            ["id", "relationship", "disclosure", "partner_ok", "recorded_at"],
+        )
+        self.assertEqual(
+            schema["properties"]["relationship"]["enum"],
+            ["partner", "affiliate", "none"],
+        )
+        self.assertEqual(schema["properties"]["partner_ok"]["type"], "boolean")
+        self.assertTrue((ROOT / "relationships" / "README.md").is_file(), "relationships/README.md must exist")
+        self.assertEqual(list((ROOT / "relationships").glob("*.json")), [])
+
+        baseline = self.registry("valid/verified-driver", commit=True)
+        res_empty = run("check", cwd=baseline)
+        self.assertEqual(res_empty.returncode, 0, res_empty.stdout + res_empty.stderr)
+        self.assertEqual(res_empty.stdout, "check: ok, 1 listings and 1 receipts checked\n")
+
+        self.write(baseline / "relationships/README.md", "# Relationships\n\nPublic per-listing disclosures.\n")
+        git(baseline, "add", "-A")
+        git(baseline, "commit", "-q", "-m", "readme")
+        git(baseline, "update-ref", "refs/remotes/origin/main", "HEAD")
+        res_readme = run("check", "--rev", "HEAD", cwd=baseline)
+        self.assertEqual(res_readme.returncode, 0, res_readme.stdout + res_readme.stderr)
+        self.assertEqual(res_readme.stdout, "check: ok, 1 listings and 1 receipts checked\n")
+
+        for rel_value, partner_ok in (("partner", True), ("affiliate", False), ("none", False)):
+            with self.subTest(relationship=rel_value, partner_ok=partner_ok):
+                reg = self.registry("valid/verified-driver", commit=False)
+                self.write(reg / "relationships/README.md", "# Relationships\n")
+                self.write(
+                    reg / "relationships/example-driver.json",
+                    json.dumps(self._sample(relationship=rel_value, partner_ok=partner_ok), indent=2) + "\n",
+                )
+                work = run("check", cwd=reg)
+                self.assertEqual(work.returncode, 0, work.stdout + work.stderr)
+                self.assertEqual(work.stdout, "check: ok, 1 listings and 1 receipts checked\n")
+                git(reg, "init", "-q", "-b", "main")
+                git(reg, "add", "-A")
+                git(reg, "commit", "-q", "-m", "with relationship")
+                git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+                rev = run("check", "--rev", "HEAD", cwd=reg)
+                self.assertEqual(rev.returncode, 0, rev.stdout + rev.stderr)
+                idx = run("index", cwd=reg)
+                self.assertEqual(idx.returncode, 0, idx.stdout + idx.stderr)
+                indexed = json.loads(idx.stdout)
+                self.assertNotIn("partner_ok", indexed["listings"][0])
+                self.assertNotIn("relationship", indexed["listings"][0])
+
+    @_catches("catches: check.py accepting a relationship sidecar with a missing required field, extra field, unknown relationship enum, non-boolean partner_ok, invalid disclosure or recorded_at, malformed JSON, or repeated keys")
+    def test_relationship_rejects_missing_unknown_and_invalid_fields(self):
+        cases = []
+        for field in ("id", "relationship", "disclosure", "partner_ok", "recorded_at"):
+            doc = self._sample()
+            del doc[field]
+            cases.append((f"missing-{field}", json.dumps(doc), f'missing field "{field}"'))
+        cases.extend([
+            ("unknown-field", json.dumps(self._sample(evidence="private note")), 'unknown field "evidence"'),
+            ("unknown-relationship", json.dumps(self._sample(relationship="sponsor")), '"relationship" must be'),
+            ("non-string-relationship", json.dumps(self._sample(relationship=123)), '"relationship" must be'),
+            ("string-partner-ok", json.dumps(self._sample(partner_ok="true")), '"partner_ok" must be a boolean'),
+            ("int-partner-ok", json.dumps(self._sample(partner_ok=1)), '"partner_ok" must be a boolean'),
+            ("null-partner-ok", json.dumps(self._sample(partner_ok=None)), '"partner_ok" must be a boolean'),
+            ("empty-disclosure", json.dumps(self._sample(disclosure="")), '"disclosure" must be'),
+            ("blank-disclosure", json.dumps(self._sample(disclosure="   ")), '"disclosure" must be'),
+            ("multiline-disclosure", json.dumps(self._sample(disclosure="Line 1\nLine 2")), '"disclosure" must be'),
+            ("date-only-recorded-at", json.dumps(self._sample(recorded_at="2026-12-16")), '"recorded_at" must be'),
+            ("offset-recorded-at", json.dumps(self._sample(recorded_at="2026-12-16T00:00:00+02:00")), '"recorded_at" must be'),
+            ("impossible-date-recorded-at", json.dumps(self._sample(recorded_at="2026-02-30T00:00:00Z")), '"recorded_at" must be'),
+            ("year-zero-recorded-at", json.dumps(self._sample(recorded_at="0000-01-01T00:00:00Z")), '"recorded_at" must be'),
+            ("newline-recorded-at", json.dumps(self._sample(recorded_at="2026-12-16T00:00:00Z\n")), '"recorded_at" must be'),
+            ("non-object-json", "[]", "must be one JSON object"),
+            ("invalid-json", "{not json", "is not standard JSON"),
+            (
+                "repeated-key",
+                '{"id":"example-driver","relationship":"partner","relationship":"none",'
+                '"disclosure":"One sentence.","partner_ok":true,"recorded_at":"2026-12-16T00:00:00Z"}',
+                'key "relationship" appears twice',
+            ),
+        ])
+        for label, payload, expected in cases:
+            with self.subTest(case=label):
+                reg = self.registry("valid/verified-driver", commit=False)
+                self.write(reg / "relationships/example-driver.json", payload)
+                result = run("check", cwd=reg)
+                lines = failures(result)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertTrue(
+                    any(line.startswith("relationships/example-driver.json: ") and expected in line for line in lines),
+                    lines,
+                )
+
+    @_catches("catches: check.py accepting a relationship file whose id names no listing, disagrees with the file name, or uses an invalid or symlinked path under relationships/")
+    def test_relationship_rejects_missing_listing_filename_mismatch_and_bad_paths(self):
+        reg = self.registry("valid/verified-driver", commit=False)
+        self.write(
+            reg / "relationships/no-such-listing.json",
+            json.dumps(self._sample(id="no-such-listing")) + "\n",
+        )
+        res_missing = run("check", cwd=reg)
+        self.assertEqual(res_missing.returncode, 1, res_missing.stdout)
+        self.assertTrue(
+            any(line.startswith("relationships/no-such-listing.json: ") and "names no listing" in line
+                for line in failures(res_missing)),
+            res_missing.stdout,
+        )
+        git(reg, "init", "-q", "-b", "main")
+        git(reg, "add", "-A")
+        git(reg, "commit", "-q", "-m", "missing listing")
+        res_missing_rev = run("check", "--rev", "HEAD", cwd=reg)
+        self.assertEqual(res_missing_rev.returncode, 1, res_missing_rev.stdout)
+        self.assertIn("names no listing", res_missing_rev.stdout)
+
+        reg2 = self.registry("valid/verified-driver", "valid/listed-tool", commit=False)
+        self.write(
+            reg2 / "relationships/example-driver.json",
+            json.dumps(self._sample(id="example-tool")) + "\n",
+        )
+        res_mismatch = run("check", cwd=reg2)
+        self.assertEqual(res_mismatch.returncode, 1, res_mismatch.stdout)
+        self.assertIn("does not match file name", res_mismatch.stdout)
+
+        reg3 = self.registry("valid/verified-driver", commit=False)
+        self.write(reg3 / "relationships/Example_Driver.json", json.dumps(self._sample()) + "\n")
+        res_bad_name = run("check", cwd=reg3)
+        self.assertEqual(res_bad_name.returncode, 1, res_bad_name.stdout)
+        self.assertIn("is not a valid id", res_bad_name.stdout)
+
+        reg4 = self.registry("valid/verified-driver", commit=False)
+        self.write(reg4 / "relationships/nested/example-driver.json", json.dumps(self._sample()) + "\n")
+        self.write(reg4 / "relationships/notes.txt", "extra\n")
+        res_stray = run("check", cwd=reg4)
+        self.assertEqual(res_stray.returncode, 1, res_stray.stdout)
+        self.assertIn("relationships/ holds only README.md and <id>.json files", res_stray.stdout)
+
+        reg5 = self.registry("valid/verified-driver", commit=False)
+        (reg5 / "relationships").mkdir(parents=True, exist_ok=True)
+        (reg5 / "relationships/example-driver.json").symlink_to("../listings/example-driver.json")
+        res_symlink = run("check", cwd=reg5)
+        self.assertEqual(res_symlink.returncode, 1, res_symlink.stdout)
+        self.assertIn("must be a regular file or folder, not a link or submodule", res_symlink.stdout)
+
+        reg6 = self.registry("valid/verified-driver", commit=False)
+        (reg6 / "relationships").write_text("not a folder\n")
+        res_file = run("check", cwd=reg6)
+        self.assertEqual(res_file.returncode, 1, res_file.stdout)
+        self.assertIn("must be a folder, not a file, link or submodule", res_file.stdout)
+
+    @_catches("catches: secrets, private ids, or machine paths leaking through relationships files (raw or JSON-escaped) or a failed relationship check corrupting listings on retry")
+    def test_relationship_privacy_scan_and_safe_retry_after_broken_sidecar(self):
+        token = "gh" + "p_" + "A1b2" * 9
+        private_cases = (
+            ("raw-token", json.dumps(self._sample(disclosure=f"Partner note with {token}.")), "a token"),
+            ("private-id", json.dumps(self._sample(disclosure="Agreed in thr_" + "a1b2c3d4e5.")), "a private id"),
+            ("machine-path", json.dumps(self._sample(disclosure="Stored at /home/example-user/doc.md.")), "a machine path"),
+            (
+                "json-escaped-path",
+                '{"id":"example-driver","relationship":"partner",'
+                '"disclosure":"Stored at \\u002fhome\\u002fexample-user\\u002fdoc.md.",'
+                '"partner_ok":true,"recorded_at":"2026-12-16T00:00:00Z"}',
+                "a machine path",
+            ),
+        )
+        for label, payload, expected in private_cases:
+            with self.subTest(case=label):
+                reg = self.registry("valid/verified-driver", commit=False)
+                self.write(reg / "relationships/example-driver.json", payload)
+                result = run("check", cwd=reg)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(expected, result.stdout)
+
+        reg_readme = self.registry("valid/verified-driver", commit=False)
+        self.write(reg_readme / "relationships/README.md", f"Private token {token}\n")
+        res_readme = run("check", cwd=reg_readme)
+        self.assertEqual(res_readme.returncode, 1, res_readme.stdout)
+        self.assertIn("a token", res_readme.stdout)
+
+        reg_retry = self.registry("valid/verified-driver", commit=False)
+        listing_path = reg_retry / "listings/example-driver.json"
+        listing_before = listing_path.read_bytes()
+        sidecar = reg_retry / "relationships/example-driver.json"
+        self.write(sidecar, '{"id": "example-driver", "relationship": "partner"')
+        failed = run("check", cwd=reg_retry)
+        self.assertEqual(failed.returncode, 1, failed.stdout)
+        self.assertIn("is not standard JSON", failed.stdout)
+        self.assertEqual(listing_path.read_bytes(), listing_before)
+        self.write(sidecar, json.dumps(self._sample(), indent=2) + "\n")
+        passed = run("check", cwd=reg_retry)
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+        self.assertEqual(listing_path.read_bytes(), listing_before)
+
+
 class _Body:
     def __init__(self, payload, status=200):
         self._payload = payload
