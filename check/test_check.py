@@ -2248,6 +2248,226 @@ class Relationships(Temp):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+
+class Mcp(Temp):
+    """openwizdev/OpenWiz#6014: the mcp/<id>.json sidecar. Fixtures are synthetic."""
+
+    def _fresh(self, *folders, commit=False):
+        reg = Path(tempfile.mkdtemp(dir=self.tmp))
+        for folder in folders:
+            shutil.copytree(FIXTURES / folder, reg, dirs_exist_ok=True)
+        if commit:
+            self._commit(reg, "registry")
+        return reg
+
+    def _commit(self, reg, message):
+        if not (reg / ".git").exists():
+            git(reg, "init", "-q", "-b", "main")
+        git(reg, "add", "-A")
+        git(reg, "commit", "-q", "--allow-empty", "-m", message)
+        git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def _stdio(self, **overrides):
+        record = {
+            "id": "example-driver",
+            "transport": "stdio",
+            "command": "npx",
+            "args": ["-y", "@example/mcp-server@1.2.3"],
+            "env_names": ["EXAMPLE_API_KEY"],
+            "scope_hint": "project",
+            "touches": ["network", "secrets"],
+        }
+        record.update(overrides)
+        return {k: v for k, v in record.items() if v is not ...}
+
+    def _http(self, **overrides):
+        record = {
+            "id": "example-driver",
+            "transport": "http",
+            "url": "https://mcp.example.com/v1",
+            "env_names": [],
+            "scope_hint": "user",
+            "touches": [],
+        }
+        record.update(overrides)
+        return {k: v for k, v in record.items() if v is not ...}
+
+    def _sidecar_check(self, payload, name="example-driver", folders=("valid/verified-driver",)):
+        reg = self._fresh(*folders)
+        self.write(reg / f"mcp/{name}.json", payload if isinstance(payload, str) else json.dumps(payload, indent=2) + "\n")
+        return reg, run("check", cwd=reg)
+
+    def _assert_refused(self, result, expected, name="example-driver"):
+        lines = failures(result)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue(any(line.startswith(f"mcp/{name}.json: ") and expected in line for line in lines), lines)
+
+    @_catches("catches: the market check refusing a valid stdio or http mcp sidecar for a verified listing, refusing mcp/README.md, or changing its output when there are no mcp files")
+    def test_valid_sidecar_passes_and_no_mcp_files_change_nothing(self):
+        schema = json.loads((ROOT / "schema" / "mcp.v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema.get("additionalProperties"), False)
+        self.assertEqual(schema["required"], ["id", "transport", "env_names", "scope_hint", "touches"])
+        self.assertEqual(schema["properties"]["transport"]["enum"], ["stdio", "http"])
+        self.assertEqual(schema["properties"]["scope_hint"]["enum"], ["project", "user"])
+        self.assertEqual(schema["properties"]["touches"]["items"]["enum"], ["repos", "network", "secrets", "money"])
+        self.assertTrue((ROOT / "mcp" / "README.md").is_file(), "mcp/README.md must exist")
+
+        baseline = self._fresh("valid/verified-driver", commit=True)
+        before = (run("check", cwd=baseline), run("check", "--rev", "HEAD", cwd=baseline), run("index", cwd=baseline))
+        for result in before[:2]:
+            self.assertEqual((result.returncode, result.stdout), (0, "check: ok, 1 listings and 1 receipts checked\n"))
+        self.write(baseline / "mcp/README.md", "# MCP server records\n")
+        self._commit(baseline, "readme only")
+        after = (run("check", cwd=baseline), run("check", "--rev", "HEAD", cwd=baseline), run("index", cwd=baseline))
+        self.assertEqual([(r.returncode, r.stdout, r.stderr) for r in after],
+                         [(r.returncode, r.stdout, r.stderr) for r in before])
+
+        for label, record in (("stdio", self._stdio()), ("http", self._http()),
+                              ("stdio-no-args-no-env", self._stdio(args=[], env_names=[], touches=[], scope_hint="user")),
+                              ("every-touch", self._stdio(touches=["repos", "network", "secrets", "money"]))):
+            with self.subTest(case=label):
+                reg = self._fresh("valid/verified-driver", "valid/listed-available")
+                self.write(reg / "mcp/README.md", "# MCP server records\n")
+                self.write(reg / "mcp/example-driver.json", json.dumps(record, indent=2) + "\n")
+                work = run("check", cwd=reg)
+                self.assertEqual((work.returncode, work.stdout), (0, "check: ok, 2 listings and 1 receipts checked\n"),
+                                 work.stdout + work.stderr)
+                self._commit(reg, "with mcp")
+                rev = run("check", "--rev", "HEAD", cwd=reg)
+                self.assertEqual(rev.returncode, 0, rev.stdout + rev.stderr)
+                indexed = json.loads(run("index", cwd=reg).stdout)
+                self.assertFalse({"transport", "env_names", "touches"} & set(indexed["listings"][0]))
+
+    @_catches("catches: the market check accepting an mcp sidecar with a missing field, an unknown field, an unknown transport, the wrong fields for its transport, a value in env_names, or a malformed shape")
+    def test_sidecar_refuses_missing_unknown_and_invalid_fields(self):
+        cases = []
+        for field in ("id", "transport", "env_names", "scope_hint", "touches"):
+            cases.append((f"missing-{field}", self._stdio(**{field: ...}), f'missing field "{field}"'))
+        cases += [
+            ("stdio-missing-command", self._stdio(command=...), 'missing field "command"'),
+            ("stdio-missing-args", self._stdio(args=...), 'missing field "args"'),
+            ("http-missing-url", self._http(url=...), 'missing field "url"'),
+            ("stdio-with-url", self._stdio(url="https://mcp.example.com/"), '"url" is only for transport "http"'),
+            ("http-with-command", self._http(command="npx"), '"command" is only for transport "stdio"'),
+            ("http-with-args", self._http(args=[]), '"args" is only for transport "stdio"'),
+            ("unknown-field", self._stdio(env={"EXAMPLE_API_KEY": "x"}), 'unknown field "env"'),
+            ("unknown-transport", self._stdio(transport="sse"), '"transport" must be "stdio" or "http"'),
+            ("transport-not-string", self._stdio(transport=["stdio"]), '"transport" must be "stdio" or "http"'),
+            ("transport-case", self._stdio(transport="STDIO"), '"transport" must be "stdio" or "http"'),
+            ("env-value-assignment", self._stdio(env_names=["EXAMPLE_API_KEY=abc123"]), '"env_names[0]" must be'),
+            ("env-value-lowercase", self._stdio(env_names=["EXAMPLE_API_KEY", "abc123def456"]), '"env_names[1]" must be'),
+            ("env-value-empty", self._stdio(env_names=[""]), '"env_names[0]" must be'),
+            ("env-leading-digit", self._stdio(env_names=["1KEY"]), '"env_names[0]" must be'),
+            ("env-names-twice", self._stdio(env_names=["EXAMPLE_API_KEY", "EXAMPLE_API_KEY"]), '"env_names" names "EXAMPLE_API_KEY" twice'),
+            ("env-names-object", self._stdio(env_names={"EXAMPLE_API_KEY": "abc"}), '"env_names" must be a list'),
+            ("env-names-number", self._stdio(env_names=[7]), '"env_names[0]" must be'),
+            ("unknown-scope", self._stdio(scope_hint="global"), '"scope_hint" must be "project" or "user"'),
+            ("unknown-touch", self._stdio(touches=["filesystem"]), '"touches[0]" must be'),
+            ("touch-twice", self._stdio(touches=["network", "network"]), '"touches" names "network" twice'),
+            ("touches-string", self._stdio(touches="network"), '"touches" must be a list'),
+            ("command-empty", self._stdio(command=""), '"command" must be'),
+            ("command-with-space", self._stdio(command="npx -y pkg"), '"command" must be'),
+            ("command-flag", self._stdio(command="--yes"), '"command" must be'),
+            ("command-not-string", self._stdio(command=["npx"]), '"command" must be'),
+            ("args-string", self._stdio(args="-y pkg"), '"args" must be a list'),
+            ("arg-multiline", self._stdio(args=["-y", "pkg\n--evil"]), '"args[1]" must be'),
+            ("arg-empty", self._stdio(args=[""]), '"args[0]" must be'),
+            ("arg-number", self._stdio(args=[3]), '"args[0]" must be'),
+            ("http-plain-url", self._http(url="http://mcp.example.com/"), '"url" must be an https:// URL'),
+            ("http-url-newline", self._http(url="https://mcp.example.com/\n"), '"url" must be an https:// URL'),
+            ("non-object", "[]", "must be one JSON object"),
+            ("invalid-json", "{not json", "is not standard JSON"),
+            ("repeated-id", '{"id":"example-driver","id":"example-tool","transport":"http","url":"https://mcp.example.com/",'
+                            '"env_names":[],"scope_hint":"user","touches":[]}', 'key "id" appears twice'),
+        ]
+        for label, payload, expected in cases:
+            with self.subTest(case=label):
+                _, result = self._sidecar_check(payload, folders=("valid/verified-driver", "valid/listed-available"))
+                self._assert_refused(result, expected)
+        _, shown = self._sidecar_check(self._stdio(env_names=["EXAMPLE_API_KEY=abc123"]))
+        self.assertNotIn("abc123", shown.stdout)
+
+    @_catches("catches: the market check accepting an mcp sidecar whose id names a listing that is not verified, no listing, another file's listing, or a stray path under mcp/")
+    def test_sidecar_refuses_unverified_or_missing_listing_and_bad_paths(self):
+        _, unverified = self._sidecar_check(self._stdio(id="example-tool"), name="example-tool",
+                                            folders=("valid/verified-driver", "valid/listed-available"))
+        self._assert_refused(unverified, 'names listing "example-tool", which is not verified', name="example-tool")
+        reg, missing = self._sidecar_check(self._stdio(id="no-such-listing"), name="no-such-listing")
+        self._assert_refused(missing, '"id" "no-such-listing" names no listing', name="no-such-listing")
+        self._commit(reg, "missing listing")
+        missing_rev = run("check", "--rev", "HEAD", cwd=reg)
+        self._assert_refused(missing_rev, "names no listing", name="no-such-listing")
+        _, mismatch = self._sidecar_check(self._stdio(id="example-tool"),
+                                          folders=("valid/verified-driver", "valid/listed-available"))
+        self._assert_refused(mismatch, 'does not match file name "example-driver"')
+        _, bad_name = self._sidecar_check(self._stdio(), name="Example_Driver")
+        self.assertEqual(bad_name.returncode, 1, bad_name.stdout)
+        self.assertIn('the file name "Example_Driver" is not a valid id', bad_name.stdout)
+
+        stray = self._fresh("valid/verified-driver")
+        self.write(stray / "mcp/nested/example-driver.json", json.dumps(self._stdio()) + "\n")
+        self.write(stray / "mcp/notes.txt", "extra\n")
+        result = run("check", cwd=stray)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertEqual(result.stdout.count("mcp/ holds only README.md and <id>.json files"), 2, result.stdout)
+        link = self._fresh("valid/verified-driver")
+        (link / "mcp").mkdir()
+        (link / "mcp/example-driver.json").symlink_to("../listings/example-driver.json")
+        result = run("check", cwd=link)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("mcp/example-driver.json: must be a regular file or folder, not a link", result.stdout)
+        as_file = self._fresh("valid/verified-driver")
+        (as_file / "mcp").write_text("not a folder\n")
+        result = run("check", cwd=as_file)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("mcp: must be a folder, not a file, link or submodule", result.stdout)
+
+    @_catches("catches: the market check accepting an mcp sidecar that carries a secret value in command, args or url (raw, JSON-escaped or committed), printing that value, or a failed check changing the listing so a retry loses data")
+    def test_sidecar_refuses_secret_values_and_retry_keeps_listing(self):
+        token = "gh" + "p_" + "Z9y8" * 9
+        cases = (
+            ("token-in-args", self._stdio(args=["--token", token]), "holds what looks like a token"),
+            ("env-assignment-in-args", self._stdio(args=["-y", "@example/mcp-server@1.2.3", "EXAMPLE_TOKEN=s3cr3tvalue"]),
+             '"args[2]" looks like it holds a secret value'),
+            ("flag-equals-value", self._stdio(args=["--api-key=s3cr3tvalue"]), '"args[0]" looks like it holds a secret value'),
+            ("flag-then-value", self._stdio(args=["--api-key", "s3cr3tvalue"]), '"args[1]" looks like it holds a secret value'),
+            ("password-flag-then-value", self._stdio(args=["--password", "s3cr3tvalue"]), '"args[1]" looks like it holds a secret value'),
+            ("url-query-token", self._http(url="https://mcp.example.com/v1?token=s3cr3tvalue"), '"url" looks like it holds a secret value'),
+            ("url-userinfo", self._http(url="https://user:s3cr3tvalue@mcp.example.com/"), "a token"),
+            ("command-assignment", self._stdio(command="SECRET=s3cr3tvalue"), '"command" looks like it holds a secret value'),
+            ("escaped-token", json.dumps(self._stdio(args=[token])).replace("gh", "\\u0067h"), "holds what looks like a token"),
+        )
+        for label, payload, expected in cases:
+            with self.subTest(case=label):
+                reg, result = self._sidecar_check(payload)
+                self._assert_refused(result, expected)
+                self.assertNotIn("s3cr3tvalue", result.stdout)
+                self.assertNotIn(token, result.stdout)
+                self._commit(reg, "secret")
+                committed = run("check", "--rev", "HEAD", cwd=reg)
+                self.assertEqual(committed.returncode, 1, committed.stdout)
+        for label, record in (("flag-then-flag", self._stdio(args=["--api-key", "--verbose"])),
+                              ("max-tokens", self._stdio(args=["--max-tokens=100"])),
+                              ("token-file", self._stdio(args=["--token-file", "token.txt"]))):
+            with self.subTest(allowed=label):
+                _, result = self._sidecar_check(record)
+                self.assertEqual(result.returncode, 0, result.stdout)
+
+        reg = self._fresh("valid/verified-driver")
+        listing = reg / "listings/example-driver.json"
+        listing_before = listing.read_bytes()
+        sidecar = reg / "mcp/example-driver.json"
+        self.write(sidecar, '{"id": "example-driver", "transport": "stdio"')
+        failed = run("check", cwd=reg)
+        self._assert_refused(failed, "is not standard JSON")
+        self.assertEqual(listing.read_bytes(), listing_before)
+        self.write(sidecar, json.dumps(self._stdio(), indent=2) + "\n")
+        passed = run("check", cwd=reg)
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+        self.assertEqual(listing.read_bytes(), listing_before)
+        self.assertEqual(json.loads(sidecar.read_text()), self._stdio())
+
+
 class _Body:
     def __init__(self, payload, status=200):
         self._payload = payload
