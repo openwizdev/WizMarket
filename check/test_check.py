@@ -2341,6 +2341,17 @@ class Mcp(Temp):
                 indexed = json.loads(run("index", cwd=reg).stdout)
                 self.assertFalse({"transport", "env_names", "touches"} & set(indexed["listings"][0]))
 
+    @_catches("catches: an mcp.v1 schema pattern that a JSON Schema validator's search lets through with a trailing newline, which the check's fullmatch refuses, so the contract and the check disagree")
+    def test_schema_patterns_refuse_a_trailing_newline(self):
+        props = json.loads((ROOT / "schema" / "mcp.v1.json").read_text(encoding="utf-8"))["properties"]
+        samples = (("id", props["id"], "example-driver"), ("command", props["command"], "npx"),
+                   ("args", props["args"]["items"], "-y"), ("url", props["url"], "https://mcp.example.com/"),
+                   ("env_names", props["env_names"]["items"], "EXAMPLE_API_KEY"))
+        for key, prop, good in samples:
+            with self.subTest(field=key):
+                self.assertIsNotNone(re.search(prop["pattern"], good))
+                self.assertIsNone(re.search(prop["pattern"], good + "\n"))
+
     @_catches("catches: the market check accepting an mcp sidecar with a missing field, an unknown field, an unknown transport, the wrong fields for its transport, a value in env_names, or a malformed shape")
     def test_sidecar_refuses_missing_unknown_and_invalid_fields(self):
         cases = []
