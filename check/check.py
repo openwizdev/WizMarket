@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.parse
 from pathlib import Path, PurePosixPath
 
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v1.json").read_text())
@@ -43,10 +44,9 @@ MCP_ENV_NAME = re.compile(MCP_PROPS["env_names"]["items"]["pattern"])
 MCP_ENV_MAX = MCP_PROPS["env_names"]["maxItems"]
 MCP_SCOPES = tuple(MCP_PROPS["scope_hint"]["enum"])
 MCP_TOUCHES = tuple(MCP_PROPS["touches"]["items"]["enum"])
-# A secret word given a value (GITHUB_TOKEN=..., --api-key=..., ?token=...), or a secret flag alone, whose value is the next arg.
 MCP_SECRET_WORD = r"(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)"
 MCP_SECRET_ASSIGN = re.compile(rf"(?i){MCP_SECRET_WORD}\s*[:=]\s*\S")
-MCP_SECRET_FLAG = re.compile(rf"(?i)--?[A-Za-z0-9_-]*{MCP_SECRET_WORD}")
+MCP_SECRET_FLAG = re.compile(rf"(?i)--?(?!-|no-)[A-Za-z0-9_-]*{MCP_SECRET_WORD}")
 RELATIONSHIP_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b")
 FEATURED_MIN = V3_SCHEMA["$defs"]["listing_fields"]["properties"]["featured"]["minimum"]
 PACKAGE_SCHEMA = V2_SCHEMA["properties"]["package"]
@@ -613,7 +613,6 @@ def one_of(values):
 
 
 def check_mcp_list(failures, path, data, key, item_ok, item_rule, item_fix, limit=None):
-    """A list field of mcp.v1. Never prints an item: one may be a value that should never be public."""
     if key not in data:
         return []
     items = data[key]
@@ -630,6 +629,13 @@ def check_mcp_list(failures, path, data, key, item_ok, item_rule, item_fix, limi
         else:
             seen.add(item)
     return items
+
+
+def mcp_url_has_secret(url):
+    texts = [url, urllib.parse.unquote(url), urllib.parse.unquote_plus(url)]
+    query = urllib.parse.urlsplit(url).query
+    texts += [f"{name}={value}" for name, value in urllib.parse.parse_qsl(query, keep_blank_values=True)]
+    return any(MCP_SECRET_ASSIGN.search(text) for text in texts)
 
 
 def check_mcp(failures, path, mcp_id, data, listing_status):
@@ -660,9 +666,12 @@ def check_mcp(failures, path, mcp_id, data, listing_status):
             if value not in listing_status:
                 failures.add(path, f'"id" "{shown(value)}" names no listing',
                              "add a verified listings/<id>.json first, or remove this mcp file")
-            elif listing_status[value] != "verified":
+            elif listing_status[value][0] != "verified":
                 failures.add(path, f'"id" names listing "{shown(value)}", which is not verified',
                              "verify the listing first, or remove this mcp file")
+            elif listing_status[value][1] is None:
+                failures.add(path, f'"id" names listing "{shown(value)}", which has no valid package pin',
+                             "pin the listing's release with the package block listing v2 defines, or remove this mcp file")
     if "transport" in data and transport is None:
         failures.add(path, f'"transport" must be {one_of(MCP_TRANSPORTS)}', "use one of them")
     if "scope_hint" in data and data["scope_hint"] not in MCP_SCOPES:
@@ -690,7 +699,7 @@ def check_mcp(failures, path, mcp_id, data, listing_status):
             failures.add(path, f'"args[{n}]" looks like it holds a secret value', secret_fix)
     if "url" in data:
         check_https(failures, path, "url", data["url"])
-        if isinstance(data["url"], str) and MCP_SECRET_ASSIGN.search(data["url"]):
+        if isinstance(data["url"], str) and mcp_url_has_secret(data["url"]):
             failures.add(path, '"url" looks like it holds a secret value', secret_fix)
 
 
@@ -774,7 +783,7 @@ def check_tree(files):
             failures.add(path, "must be one JSON object", "fix the JSON")
             continue
         check_relationship(failures, path, rel_id, data, listing_ids)
-    listing_status = {listing_id: data.get("status") for _, listing_id, data, _, _ in listings}
+    listing_status = {listing_id: (data.get("status"), package) for _, listing_id, data, _, package in listings}
     for path in sorted(p for p, d in files.items() if p.startswith("mcp/") and d is not None):
         if path == "mcp/README.md":
             continue

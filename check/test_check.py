@@ -2250,8 +2250,6 @@ class Relationships(Temp):
 
 
 class Mcp(Temp):
-    """openwizdev/OpenWiz#6014: the mcp/<id>.json sidecar. Fixtures are synthetic."""
-
     PINNED = "v2/valid/verified-driver"
 
     def _fresh(self, *folders, commit=False):

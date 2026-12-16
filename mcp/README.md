@@ -4,7 +4,7 @@ This folder holds optional, public, per-listing sidecar records that say how to 
 
 ## Which files count
 
-An `mcp/<id>.json` counts only for a `verified` listing with a pinned package. The check refuses a file whose `id` names no listing, or names a listing whose `status` is not `verified`. A verified listing's proof always pins what was checked to one commit, through its receipt or its skill source.
+An `mcp/<id>.json` counts only for a `verified` listing with a pinned package: the listing's valid `package` block ([listing v2](../contracts/listing.v2.md)) pins the release an installer would run. The check refuses a file whose `id` names no listing, names a listing whose `status` is not `verified`, or names a verified listing with no valid `package` block, such as a driver proven only by its receipt or a skill. A receipt or a skill source pins the commit that was checked, not the release that is installed.
 
 ## Format
 
@@ -34,7 +34,7 @@ Example:
 
 ## No secret values
 
-Everything here is public. The check refuses any field that looks like it holds a secret value: a token or key, a password in a URL, a word such as token, secret, password, api key or credentials followed by `=` or `:` and a value (in an argument, the command or the URL's query), or a value right after a flag such as `--api-key` or `--password`. Pass secrets through `env_names` instead. Diagnostics never print the refused value.
+Everything here is public. The check refuses any field that looks like it holds a secret value: a token or key, a password in a URL, a word such as token, secret, password, api key or credentials followed by `=` or `:` and a value (in an argument, the command or the URL, which is also read after URL decoding, so `api%5Fkey=...` counts), or a value right after a flag such as `--api-key` or `--password`. A negated boolean option such as `--no-token` takes no value, so the argument after it is not treated as one. Pass secrets through `env_names` instead. Diagnostics never print the refused value.
 
 ## Check locally
 
