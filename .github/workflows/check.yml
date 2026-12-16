@@ -96,6 +96,18 @@ jobs:
             echo "check: the base revision's check has no --rev, so it reads the working tree"
           fi
           python3 -I ../trusted/check/check.py check --base "$RECEIPT_BASE" "${rev[@]}"
+      - name: Check commit metadata (base revision's check)
+        if: github.event_name == 'pull_request'
+        working-directory: candidate
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          usage=$(python3 -I ../trusted/check/check.py --help)
+          if [[ "$usage" != *check-commits* ]]; then
+            echo "check-commits: the base revision's check has no check-commits yet"
+            exit 0
+          fi
+          printf '%s' "$PR_BODY" | python3 -I ../trusted/check/check.py check-commits --base "$RECEIPT_BASE" --rev HEAD --body-file -
 
   candidate-check:
     name: candidate-check
@@ -114,6 +126,7 @@ jobs:
         working-directory: candidate
         env:
           WIZMARKET_REQUIRE_ISOLATION: "1"
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           if [ "$EVENT" = push ] && [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
             echo "candidate: the first push of main; the check job ran this revision's own check"
@@ -130,6 +143,9 @@ jobs:
           fi
           python3 -I check/test_check.py -v
           python3 -I check/check.py check --base "$base" --rev HEAD
+          if [ "$EVENT" = pull_request ]; then
+            printf '%s' "$PR_BODY" | python3 -I check/check.py check-commits --base "$base" --rev HEAD --body-file -
+          fi
 
   skill:
     name: skill (${{ matrix.id }})
