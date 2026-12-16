@@ -1988,6 +1988,17 @@ def _catches(reason):
 
 
 class Relationships(Temp):
+    def _fresh_registry(self, *folders, commit=False):
+        reg = Path(tempfile.mkdtemp(dir=self.tmp))
+        for folder in folders:
+            shutil.copytree(FIXTURES / folder, reg, dirs_exist_ok=True)
+        if commit:
+            git(reg, "init", "-q", "-b", "main")
+            git(reg, "add", "-A")
+            git(reg, "commit", "-q", "-m", "registry")
+            git(reg, "update-ref", "refs/remotes/origin/main", "HEAD")
+        return reg
+
     def _sample(self, **overrides):
         record = {
             "id": "example-driver",
@@ -2017,7 +2028,7 @@ class Relationships(Temp):
         self.assertTrue((ROOT / "relationships" / "README.md").is_file(), "relationships/README.md must exist")
         self.assertEqual(list((ROOT / "relationships").glob("*.json")), [])
 
-        baseline = self.registry("valid/verified-driver", commit=True)
+        baseline = self._fresh_registry("valid/verified-driver", commit=True)
         res_empty = run("check", cwd=baseline)
         self.assertEqual(res_empty.returncode, 0, res_empty.stdout + res_empty.stderr)
         self.assertEqual(res_empty.stdout, "check: ok, 1 listings and 1 receipts checked\n")
@@ -2032,7 +2043,7 @@ class Relationships(Temp):
 
         for rel_value, partner_ok in (("partner", True), ("affiliate", False), ("none", False)):
             with self.subTest(relationship=rel_value, partner_ok=partner_ok):
-                reg = self.registry("valid/verified-driver", commit=False)
+                reg = self._fresh_registry("valid/verified-driver", commit=False)
                 self.write(reg / "relationships/README.md", "# Relationships\n")
                 self.write(
                     reg / "relationships/example-driver.json",
@@ -2086,7 +2097,7 @@ class Relationships(Temp):
         ])
         for label, payload, expected in cases:
             with self.subTest(case=label):
-                reg = self.registry("valid/verified-driver", commit=False)
+                reg = self._fresh_registry("valid/verified-driver", commit=False)
                 self.write(reg / "relationships/example-driver.json", payload)
                 result = run("check", cwd=reg)
                 lines = failures(result)
@@ -2098,7 +2109,7 @@ class Relationships(Temp):
 
     @_catches("catches: check.py accepting a relationship file whose id names no listing, disagrees with the file name, or uses an invalid or symlinked path under relationships/")
     def test_relationship_rejects_missing_listing_filename_mismatch_and_bad_paths(self):
-        reg = self.registry("valid/verified-driver", commit=False)
+        reg = self._fresh_registry("valid/verified-driver", commit=False)
         self.write(
             reg / "relationships/no-such-listing.json",
             json.dumps(self._sample(id="no-such-listing")) + "\n",
@@ -2117,7 +2128,7 @@ class Relationships(Temp):
         self.assertEqual(res_missing_rev.returncode, 1, res_missing_rev.stdout)
         self.assertIn("names no listing", res_missing_rev.stdout)
 
-        reg2 = self.registry("valid/verified-driver", "valid/listed-tool", commit=False)
+        reg2 = self._fresh_registry("valid/verified-driver", "valid/listed-available", commit=False)
         self.write(
             reg2 / "relationships/example-driver.json",
             json.dumps(self._sample(id="example-tool")) + "\n",
@@ -2126,27 +2137,27 @@ class Relationships(Temp):
         self.assertEqual(res_mismatch.returncode, 1, res_mismatch.stdout)
         self.assertIn("does not match file name", res_mismatch.stdout)
 
-        reg3 = self.registry("valid/verified-driver", commit=False)
+        reg3 = self._fresh_registry("valid/verified-driver", commit=False)
         self.write(reg3 / "relationships/Example_Driver.json", json.dumps(self._sample()) + "\n")
         res_bad_name = run("check", cwd=reg3)
         self.assertEqual(res_bad_name.returncode, 1, res_bad_name.stdout)
         self.assertIn("is not a valid id", res_bad_name.stdout)
 
-        reg4 = self.registry("valid/verified-driver", commit=False)
+        reg4 = self._fresh_registry("valid/verified-driver", commit=False)
         self.write(reg4 / "relationships/nested/example-driver.json", json.dumps(self._sample()) + "\n")
         self.write(reg4 / "relationships/notes.txt", "extra\n")
         res_stray = run("check", cwd=reg4)
         self.assertEqual(res_stray.returncode, 1, res_stray.stdout)
         self.assertIn("relationships/ holds only README.md and <id>.json files", res_stray.stdout)
 
-        reg5 = self.registry("valid/verified-driver", commit=False)
+        reg5 = self._fresh_registry("valid/verified-driver", commit=False)
         (reg5 / "relationships").mkdir(parents=True, exist_ok=True)
         (reg5 / "relationships/example-driver.json").symlink_to("../listings/example-driver.json")
         res_symlink = run("check", cwd=reg5)
         self.assertEqual(res_symlink.returncode, 1, res_symlink.stdout)
         self.assertIn("must be a regular file or folder, not a link or submodule", res_symlink.stdout)
 
-        reg6 = self.registry("valid/verified-driver", commit=False)
+        reg6 = self._fresh_registry("valid/verified-driver", commit=False)
         (reg6 / "relationships").write_text("not a folder\n")
         res_file = run("check", cwd=reg6)
         self.assertEqual(res_file.returncode, 1, res_file.stdout)
@@ -2169,19 +2180,19 @@ class Relationships(Temp):
         )
         for label, payload, expected in private_cases:
             with self.subTest(case=label):
-                reg = self.registry("valid/verified-driver", commit=False)
+                reg = self._fresh_registry("valid/verified-driver", commit=False)
                 self.write(reg / "relationships/example-driver.json", payload)
                 result = run("check", cwd=reg)
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(expected, result.stdout)
 
-        reg_readme = self.registry("valid/verified-driver", commit=False)
+        reg_readme = self._fresh_registry("valid/verified-driver", commit=False)
         self.write(reg_readme / "relationships/README.md", f"Private token {token}\n")
         res_readme = run("check", cwd=reg_readme)
         self.assertEqual(res_readme.returncode, 1, res_readme.stdout)
         self.assertIn("a token", res_readme.stdout)
 
-        reg_retry = self.registry("valid/verified-driver", commit=False)
+        reg_retry = self._fresh_registry("valid/verified-driver", commit=False)
         listing_path = reg_retry / "listings/example-driver.json"
         listing_before = listing_path.read_bytes()
         sidecar = reg_retry / "relationships/example-driver.json"
