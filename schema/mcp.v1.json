@@ -27,7 +27,7 @@
     "command": {
       "description": "The program to start for transport stdio: one word, no space, not a flag.",
       "type": "string",
-      "pattern": "^(?!-)[^\\s\\u0000-\\u001F\\u007F-\\u009F]{1,200}$"
+      "pattern": "^(?![\\s\\S]*\\n)(?!-)[^\\s\\u0000-\\u001F\\u007F-\\u009F]{1,200}$"
     },
     "args": {
       "description": "The program's arguments for transport stdio, one list item per argument.",
@@ -35,14 +35,14 @@
       "maxItems": 64,
       "items": {
         "type": "string",
-        "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]{1,500}$"
+        "pattern": "^(?![\\s\\S]*\\n)[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]{1,500}$"
       }
     },
     "url": {
       "description": "The server's endpoint for transport http.",
       "type": "string",
       "format": "uri",
-      "pattern": "^https://[^\\s]+$"
+      "pattern": "^(?![\\s\\S]*\\n)https://[^\\s]+$"
     },
     "env_names": {
       "description": "Names of the environment variables the server reads. Names only, never values.",
@@ -51,7 +51,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^[A-Z_][A-Z0-9_]{0,127}$"
+        "pattern": "^(?![\\s\\S]*\\n)[A-Z_][A-Z0-9_]{0,127}$"
       }
     },
     "scope_hint": {
