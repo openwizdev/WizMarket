@@ -1,0 +1,15 @@
+{
+  "name": "Nebius Builder Program",
+  "summary": "Free to join. $25 GPU (no credit card), $25 Token Factory, $25 Tavily, $50 Toloka ($125) and certification for $1. Partner terms apply.",
+  "tags": [
+    "gpu",
+    "inference",
+    "free-credits",
+    "open-models"
+  ],
+  "url": "https://dev.nebius.com/builders",
+  "plugs_into": "Nebius AI Cloud GPUs and Token Factory open models, with a cookbook for OpenCode",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
