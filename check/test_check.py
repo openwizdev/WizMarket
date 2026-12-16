@@ -2252,6 +2252,8 @@ class Relationships(Temp):
 class Mcp(Temp):
     """openwizdev/OpenWiz#6014: the mcp/<id>.json sidecar. Fixtures are synthetic."""
 
+    PINNED = "v2/valid/verified-driver"
+
     def _fresh(self, *folders, commit=False):
         reg = Path(tempfile.mkdtemp(dir=self.tmp))
         for folder in folders:
@@ -2269,7 +2271,7 @@ class Mcp(Temp):
 
     def _stdio(self, **overrides):
         record = {
-            "id": "example-driver",
+            "id": "verified-pinned",
             "transport": "stdio",
             "command": "npx",
             "args": ["-y", "@example/mcp-server@1.2.3"],
@@ -2282,7 +2284,7 @@ class Mcp(Temp):
 
     def _http(self, **overrides):
         record = {
-            "id": "example-driver",
+            "id": "verified-pinned",
             "transport": "http",
             "url": "https://mcp.example.com/v1",
             "env_names": [],
@@ -2292,12 +2294,12 @@ class Mcp(Temp):
         record.update(overrides)
         return {k: v for k, v in record.items() if v is not ...}
 
-    def _sidecar_check(self, payload, name="example-driver", folders=("valid/verified-driver",)):
-        reg = self._fresh(*folders)
+    def _sidecar_check(self, payload, name="verified-pinned", folders=None):
+        reg = self._fresh(*(folders or (self.PINNED,)))
         self.write(reg / f"mcp/{name}.json", payload if isinstance(payload, str) else json.dumps(payload, indent=2) + "\n")
         return reg, run("check", cwd=reg)
 
-    def _assert_refused(self, result, expected, name="example-driver"):
+    def _assert_refused(self, result, expected, name="verified-pinned"):
         lines = failures(result)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertTrue(any(line.startswith(f"mcp/{name}.json: ") and expected in line for line in lines), lines)
@@ -2312,7 +2314,7 @@ class Mcp(Temp):
         self.assertEqual(schema["properties"]["touches"]["items"]["enum"], ["repos", "network", "secrets", "money"])
         self.assertTrue((ROOT / "mcp" / "README.md").is_file(), "mcp/README.md must exist")
 
-        baseline = self._fresh("valid/verified-driver", commit=True)
+        baseline = self._fresh(self.PINNED, commit=True)
         before = (run("check", cwd=baseline), run("check", "--rev", "HEAD", cwd=baseline), run("index", cwd=baseline))
         for result in before[:2]:
             self.assertEqual((result.returncode, result.stdout), (0, "check: ok, 1 listings and 1 receipts checked\n"))
@@ -2329,9 +2331,9 @@ class Mcp(Temp):
                               ("stdio-no-args-no-env", self._stdio(args=[], env_names=[], touches=[], scope_hint="user")),
                               ("every-touch", self._stdio(touches=["repos", "network", "secrets", "money"]))):
             with self.subTest(case=label):
-                reg = self._fresh("valid/verified-driver", "valid/listed-available")
+                reg = self._fresh(self.PINNED, "valid/listed-available")
                 self.write(reg / "mcp/README.md", "# MCP server records\n")
-                self.write(reg / "mcp/example-driver.json", json.dumps(record, indent=2) + "\n")
+                self.write(reg / "mcp/verified-pinned.json", json.dumps(record, indent=2) + "\n")
                 work = run("check", cwd=reg)
                 self.assertEqual((work.returncode, work.stdout), (0, "check: ok, 2 listings and 1 receipts checked\n"),
                                  work.stdout + work.stderr)
@@ -2344,7 +2346,7 @@ class Mcp(Temp):
     @_catches("catches: an mcp.v1 schema pattern that a JSON Schema validator's search lets through with a trailing newline, which the check's fullmatch refuses, so the contract and the check disagree")
     def test_schema_patterns_refuse_a_trailing_newline(self):
         props = json.loads((ROOT / "schema" / "mcp.v1.json").read_text(encoding="utf-8"))["properties"]
-        samples = (("id", props["id"], "example-driver"), ("command", props["command"], "npx"),
+        samples = (("id", props["id"], "verified-pinned"), ("command", props["command"], "npx"),
                    ("args", props["args"]["items"], "-y"), ("url", props["url"], "https://mcp.example.com/"),
                    ("env_names", props["env_names"]["items"], "EXAMPLE_API_KEY"))
         for key, prop, good in samples:
@@ -2391,12 +2393,12 @@ class Mcp(Temp):
             ("http-url-newline", self._http(url="https://mcp.example.com/\n"), '"url" must be an https:// URL'),
             ("non-object", "[]", "must be one JSON object"),
             ("invalid-json", "{not json", "is not standard JSON"),
-            ("repeated-id", '{"id":"example-driver","id":"example-tool","transport":"http","url":"https://mcp.example.com/",'
+            ("repeated-id", '{"id":"verified-pinned","id":"example-tool","transport":"http","url":"https://mcp.example.com/",'
                             '"env_names":[],"scope_hint":"user","touches":[]}', 'key "id" appears twice'),
         ]
         for label, payload, expected in cases:
             with self.subTest(case=label):
-                _, result = self._sidecar_check(payload, folders=("valid/verified-driver", "valid/listed-available"))
+                _, result = self._sidecar_check(payload, folders=(self.PINNED, "valid/listed-available"))
                 self._assert_refused(result, expected)
         _, shown = self._sidecar_check(self._stdio(env_names=["EXAMPLE_API_KEY=abc123"]))
         self.assertNotIn("abc123", shown.stdout)
@@ -2404,7 +2406,7 @@ class Mcp(Temp):
     @_catches("catches: the market check accepting an mcp sidecar whose id names a listing that is not verified, no listing, another file's listing, or a stray path under mcp/")
     def test_sidecar_refuses_unverified_or_missing_listing_and_bad_paths(self):
         _, unverified = self._sidecar_check(self._stdio(id="example-tool"), name="example-tool",
-                                            folders=("valid/verified-driver", "valid/listed-available"))
+                                            folders=(self.PINNED, "valid/listed-available"))
         self._assert_refused(unverified, 'names listing "example-tool", which is not verified', name="example-tool")
         reg, missing = self._sidecar_check(self._stdio(id="no-such-listing"), name="no-such-listing")
         self._assert_refused(missing, '"id" "no-such-listing" names no listing', name="no-such-listing")
@@ -2412,25 +2414,25 @@ class Mcp(Temp):
         missing_rev = run("check", "--rev", "HEAD", cwd=reg)
         self._assert_refused(missing_rev, "names no listing", name="no-such-listing")
         _, mismatch = self._sidecar_check(self._stdio(id="example-tool"),
-                                          folders=("valid/verified-driver", "valid/listed-available"))
-        self._assert_refused(mismatch, 'does not match file name "example-driver"')
+                                          folders=(self.PINNED, "valid/listed-available"))
+        self._assert_refused(mismatch, 'does not match file name "verified-pinned"')
         _, bad_name = self._sidecar_check(self._stdio(), name="Example_Driver")
         self.assertEqual(bad_name.returncode, 1, bad_name.stdout)
         self.assertIn('the file name "Example_Driver" is not a valid id', bad_name.stdout)
 
-        stray = self._fresh("valid/verified-driver")
-        self.write(stray / "mcp/nested/example-driver.json", json.dumps(self._stdio()) + "\n")
+        stray = self._fresh(self.PINNED)
+        self.write(stray / "mcp/nested/verified-pinned.json", json.dumps(self._stdio()) + "\n")
         self.write(stray / "mcp/notes.txt", "extra\n")
         result = run("check", cwd=stray)
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertEqual(result.stdout.count("mcp/ holds only README.md and <id>.json files"), 2, result.stdout)
-        link = self._fresh("valid/verified-driver")
+        link = self._fresh(self.PINNED)
         (link / "mcp").mkdir()
-        (link / "mcp/example-driver.json").symlink_to("../listings/example-driver.json")
+        (link / "mcp/verified-pinned.json").symlink_to("../listings/verified-pinned.json")
         result = run("check", cwd=link)
         self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("mcp/example-driver.json: must be a regular file or folder, not a link", result.stdout)
-        as_file = self._fresh("valid/verified-driver")
+        self.assertIn("mcp/verified-pinned.json: must be a regular file or folder, not a link", result.stdout)
+        as_file = self._fresh(self.PINNED)
         (as_file / "mcp").write_text("not a folder\n")
         result = run("check", cwd=as_file)
         self.assertEqual(result.returncode, 1, result.stdout)
@@ -2467,11 +2469,11 @@ class Mcp(Temp):
                 _, result = self._sidecar_check(record)
                 self.assertEqual(result.returncode, 0, result.stdout)
 
-        reg = self._fresh("valid/verified-driver")
-        listing = reg / "listings/example-driver.json"
+        reg = self._fresh(self.PINNED)
+        listing = reg / "listings/verified-pinned.json"
         listing_before = listing.read_bytes()
-        sidecar = reg / "mcp/example-driver.json"
-        self.write(sidecar, '{"id": "example-driver", "transport": "stdio"')
+        sidecar = reg / "mcp/verified-pinned.json"
+        self.write(sidecar, '{"id": "verified-pinned", "transport": "stdio"')
         failed = run("check", cwd=reg)
         self._assert_refused(failed, "is not standard JSON")
         self.assertEqual(listing.read_bytes(), listing_before)
@@ -2480,6 +2482,74 @@ class Mcp(Temp):
         self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
         self.assertEqual(listing.read_bytes(), listing_before)
         self.assertEqual(json.loads(sidecar.read_text()), self._stdio())
+
+
+    @_catches("catches: an mcp sidecar counting for a verified listing with no valid package pin (a driver pinned only by its receipt, a skill, or a package block the check cannot read), or for a listing whose own file is ambiguous")
+    def test_sidecar_needs_a_verified_listing_with_a_package_pin(self):
+        no_pin = 'which has no valid package pin'
+        _, eligible = self._sidecar_check(self._stdio())
+        self.assertEqual((eligible.returncode, eligible.stdout), (0, "check: ok, 1 listings and 1 receipts checked\n"),
+                         eligible.stdout + eligible.stderr)
+        _, receipt_only = self._sidecar_check(self._stdio(id="example-driver"), name="example-driver",
+                                              folders=("valid/verified-driver",))
+        self._assert_refused(receipt_only, f'names listing "example-driver", {no_pin}', name="example-driver")
+        _, skill = self._sidecar_check(self._stdio(id="example-skill"), name="example-skill",
+                                       folders=("valid/verified-skill",))
+        self._assert_refused(skill, f'names listing "example-skill", {no_pin}', name="example-skill")
+        _, listed = self._sidecar_check(self._stdio(id="pinned-driver"), name="pinned-driver",
+                                        folders=("v2/valid/listed-driver",))
+        self._assert_refused(listed, 'names listing "pinned-driver", which is not verified', name="pinned-driver")
+
+        incomplete = self._fresh(self.PINNED)
+        listing = incomplete / "listings/verified-pinned.json"
+        data = json.loads(listing.read_text())
+        del data["package"]["sha256"]
+        self.write(listing, json.dumps(data, indent=2) + "\n")
+        self.write(incomplete / "mcp/verified-pinned.json", json.dumps(self._stdio()) + "\n")
+        self._assert_refused(run("check", cwd=incomplete), f'names listing "verified-pinned", {no_pin}')
+
+        ambiguous = self._fresh(self.PINNED)
+        listing = ambiguous / "listings/verified-pinned.json"
+        listing.write_text(listing.read_text().replace('"status": "verified",', '"status": "listed", "status": "verified",'))
+        self.write(ambiguous / "mcp/verified-pinned.json", json.dumps(self._stdio()) + "\n")
+        result = run("check", cwd=ambiguous)
+        self._assert_refused(result, '"id" "verified-pinned" names no listing')
+        self.assertIn('listings/verified-pinned.json: key "status" appears twice', result.stdout)
+        self._commit(ambiguous, "ambiguous listing")
+        self._assert_refused(run("check", "--rev", "HEAD", cwd=ambiguous), "names no listing")
+
+    @_catches("catches: a boolean negation option such as --no-token treated as a credential flag, so a credential-free positional argument after it is refused")
+    def test_negated_boolean_flag_is_not_a_credential_flag(self):
+        for label, args in (("no-token", ["--no-token", "workspace"]), ("no-api-key", ["--no-api-key", "workspace"]),
+                            ("no-password", ["-y", "--no-password", "./repo"])):
+            with self.subTest(allowed=label):
+                _, result = self._sidecar_check(self._stdio(args=args))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for label, args, at in (("token", ["--token", "s3cr3tvalue"], 1), ("no-token-value", ["--no-token=s3cr3tvalue"], 0),
+                                ("notoken", ["--notoken", "s3cr3tvalue"], 1)):
+            with self.subTest(refused=label):
+                _, result = self._sidecar_check(self._stdio(args=args))
+                self._assert_refused(result, f'"args[{at}]" looks like it holds a secret value')
+                self.assertNotIn("s3cr3tvalue", result.stdout)
+
+    @_catches("catches: a credential in an mcp url query that is URL-encoded (an encoded name, separator or space) passing the check because only the raw URL text was searched")
+    def test_url_query_credentials_are_found_after_decoding(self):
+        for label, url in (("encoded-underscore", "https://mcp.example.com/v1?api%5Fkey=s3cr3tvalue"),
+                           ("encoded-letter", "https://mcp.example.com/v1?t%6Fken=s3cr3tvalue"),
+                           ("encoded-hyphen", "https://mcp.example.com/v1?mode=1&access%2Dkey=s3cr3tvalue"),
+                           ("encoded-equals", "https://mcp.example.com/v1?token%3Ds3cr3tvalue"),
+                           ("encoded-space", "https://mcp.example.com/v1?api_key%20=s3cr3tvalue"),
+                           ("plus-space", "https://mcp.example.com/v1?pass%77ord+=s3cr3tvalue"),
+                           ("encoded-fragment", "https://mcp.example.com/v1#secret%3As3cr3tvalue")):
+            with self.subTest(refused=label):
+                _, result = self._sidecar_check(self._http(url=url))
+                self._assert_refused(result, '"url" looks like it holds a secret value')
+                self.assertNotIn("s3cr3tvalue", result.stdout)
+        for label, url in (("tokenizer", "https://mcp.example.com/v1?tokenizer=gpt&max%5Ftokens=100"),
+                           ("plain-path", "https://mcp.example.com/v1/token-docs?q=a%20b")):
+            with self.subTest(allowed=label):
+                _, result = self._sidecar_check(self._http(url=url))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 class _Body:
