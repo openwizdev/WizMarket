@@ -17,10 +17,19 @@ from pathlib import Path, PurePosixPath
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v1.json").read_text())
 V2_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v2.json").read_text())
 V3_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v3.json").read_text())
+RELATIONSHIP_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "relationship.v1.json").read_text())
 PROPS = SCHEMA["properties"]
 DEFS = SCHEMA["$defs"]
 FIELDS = set(PROPS) | {"featured"}
 V2_FIELDS = set(V2_SCHEMA["properties"]) | {"featured"}
+RELATIONSHIP_PROPS = RELATIONSHIP_SCHEMA["properties"]
+RELATIONSHIP_REQUIRED = RELATIONSHIP_SCHEMA["required"]
+RELATIONSHIP_FIELDS = set(RELATIONSHIP_PROPS)
+RELATIONSHIP_ID = re.compile(RELATIONSHIP_PROPS["id"]["pattern"])
+RELATIONSHIP_VALUES = tuple(RELATIONSHIP_PROPS["relationship"]["enum"])
+RELATIONSHIP_DISCLOSURE = re.compile(RELATIONSHIP_PROPS["disclosure"]["pattern"])
+RELATIONSHIP_RECORDED_AT = re.compile(RELATIONSHIP_PROPS["recorded_at"]["pattern"])
+RELATIONSHIP_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b")
 FEATURED_MIN = V3_SCHEMA["$defs"]["listing_fields"]["properties"]["featured"]["minimum"]
 PACKAGE_SCHEMA = V2_SCHEMA["properties"]["package"]
 KEY_HOST_SCHEMA = V2_SCHEMA["properties"]["key_host"]
@@ -129,7 +138,7 @@ class Failures(list):
 
 def worktree_files(root):
     files = {}
-    for top in ("listings", "receipts"):
+    for top in ("listings", "receipts", "relationships"):
         base = root / top
         if base.is_symlink() or (base.exists() and not base.is_dir()):
             files[top] = None
@@ -152,7 +161,7 @@ def git(root, *args, binary=False, safe=()):
 
 def commit_files(root, rev, safe=()):
     files = {}
-    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", binary=True, safe=safe)
+    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", "relationships", binary=True, safe=safe)
     for entry in filter(None, listing.split(b"\0")):
         meta, path = entry.decode("utf-8", "surrogateescape").split("\t", 1)
         mode, kind, sha = meta.split()
@@ -506,14 +515,15 @@ def scan_private(failures, path, data, referenced):
         return
     texts = [(f"line {n}", line) for n, line in enumerate(text.split("\n"), 1)
              if not (path.startswith("receipts/") and n == 13 and line == TOKEN_LINE)]
-    if path.startswith("listings/"):
+    if path.startswith("listings/") or (path.startswith("relationships/") and path.endswith(".json")):
         try:
             texts += [("a decoded value", value) for value in strings(parse_json(data)[0])]
         except ValueError:
             pass
+    patterns = [*PRIVATE, ("an email address", RELATIONSHIP_EMAIL)] if path.startswith("relationships/") else PRIVATE
     found = set()
     for where, value in texts:
-        for label, pattern in PRIVATE:
+        for label, pattern in patterns:
             if label not in found and pattern.search(value):
                 found.add(label)
                 failures.add(path, *where_fix(f"{where} holds what looks like {label}"))
@@ -540,6 +550,44 @@ def check_featured(failures, path, data):
                      f"set featured to an integer >= {FEATURED_MIN}, or remove it")
         return None
     return value
+
+
+def check_relationship(failures, path, rel_id, data, listing_ids):
+    for key in sorted(set(data) - RELATIONSHIP_FIELDS):
+        failures.add(path, f'unknown field "{shown(key, "key")}"',
+                     f"remove it: relationship.v1 has only {', '.join(sorted(RELATIONSHIP_FIELDS))}")
+    for key in RELATIONSHIP_REQUIRED:
+        if key not in data:
+            failures.add(path, f'missing field "{key}"', "add it")
+    if "id" in data:
+        value = data["id"]
+        if not (isinstance(value, str) and RELATIONSHIP_ID.fullmatch(value)):
+            failures.add(path, '"id" must be a valid listing id',
+                         "use 2 to 40 lowercase letters, digits and hyphens")
+        else:
+            if RELATIONSHIP_ID.fullmatch(rel_id) and value != rel_id:
+                failures.add(path, f'"id" "{shown(value)}" does not match file name "{shown(rel_id)}"',
+                             f"set id to {shown(rel_id)} or rename the file")
+            if value not in listing_ids:
+                failures.add(path, f'"id" "{shown(value)}" names no listing',
+                             "add listings/<id>.json first, or remove this relationship file")
+    if "relationship" in data:
+        value = data["relationship"]
+        if not (isinstance(value, str) and value in RELATIONSHIP_VALUES):
+            failures.add(path, '"relationship" must be ' + ", ".join(f'"{v}"' for v in RELATIONSHIP_VALUES[:-1])
+                         + f' or "{RELATIONSHIP_VALUES[-1]}"', "use one of them")
+    if "disclosure" in data:
+        value = data["disclosure"]
+        if not (isinstance(value, str) and RELATIONSHIP_DISCLOSURE.fullmatch(value)):
+            failures.add(path, '"disclosure" must be one non-empty public line',
+                         "write one public sentence with no line break or control character")
+    if "partner_ok" in data and not isinstance(data["partner_ok"], bool):
+        failures.add(path, '"partner_ok" must be a boolean', "set partner_ok to true or false")
+    if "recorded_at" in data:
+        value = data["recorded_at"]
+        if not (isinstance(value, str) and RELATIONSHIP_RECORDED_AT.fullmatch(value) and valid_date(value[:10])):
+            failures.add(path, '"recorded_at" must be a UTC timestamp YYYY-MM-DDTHH:MM:SSZ',
+                         "write a valid UTC timestamp such as 2026-12-16T00:00:00Z")
 
 
 def check_tree(files):
@@ -597,6 +645,31 @@ def check_tree(files):
     for path in sorted(p for p, d in files.items() if RECEIPT_PATH.fullmatch(p) and d is not None):
         fix = FALSE_VERIFIED_FIX if path in referenced else UNREFERENCED_FIX
         headers[path] = check_receipt(failures, path, PurePosixPath(path).parts[1], files[path], fix)
+    listing_ids = {listing_id for _, listing_id, _, _, _ in listings}
+    for path in sorted(p for p, d in files.items() if p.startswith("relationships/") and d is not None):
+        if path == "relationships/README.md":
+            continue
+        name = PurePosixPath(path)
+        if len(name.parts) != 2 or name.suffix != ".json":
+            failures.add(path, "relationships/ holds only README.md and <id>.json files", "move or rename it")
+            continue
+        rel_id = name.stem
+        if not RELATIONSHIP_ID.fullmatch(rel_id):
+            failures.add(path, f'the file name "{shown(rel_id)}" is not a valid id',
+                         "rename it to 2 to 40 lowercase letters, digits and hyphens")
+        try:
+            data, repeated = parse_json(files[path])
+        except (UnicodeDecodeError, ValueError) as error:
+            failures.add(path, f"is not standard JSON in UTF-8 ({str(error).splitlines()[0]})", "fix the JSON")
+            continue
+        if repeated:
+            for key in repeated:
+                failures.add(path, f'key "{shown(key, "key")}" appears twice', "keep one")
+            continue
+        if not isinstance(data, dict):
+            failures.add(path, "must be one JSON object", "fix the JSON")
+            continue
+        check_relationship(failures, path, rel_id, data, listing_ids)
     entries = []
     for path, listing_id, data, proof, package in listings:
         entry = {**data, "id": listing_id}
