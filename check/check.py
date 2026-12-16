@@ -12,12 +12,14 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+import urllib.parse
 from pathlib import Path, PurePosixPath
 
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v1.json").read_text())
 V2_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v2.json").read_text())
 V3_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "listing.v3.json").read_text())
 RELATIONSHIP_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "relationship.v1.json").read_text())
+MCP_SCHEMA = json.loads((Path(__file__).resolve().parent.parent / "schema" / "mcp.v1.json").read_text())
 PROPS = SCHEMA["properties"]
 DEFS = SCHEMA["$defs"]
 FIELDS = set(PROPS) | {"featured"}
@@ -29,6 +31,22 @@ RELATIONSHIP_ID = re.compile(RELATIONSHIP_PROPS["id"]["pattern"])
 RELATIONSHIP_VALUES = tuple(RELATIONSHIP_PROPS["relationship"]["enum"])
 RELATIONSHIP_DISCLOSURE = re.compile(RELATIONSHIP_PROPS["disclosure"]["pattern"])
 RELATIONSHIP_RECORDED_AT = re.compile(RELATIONSHIP_PROPS["recorded_at"]["pattern"])
+MCP_PROPS = MCP_SCHEMA["properties"]
+MCP_REQUIRED = MCP_SCHEMA["required"]
+MCP_FIELDS = set(MCP_PROPS)
+MCP_ID = re.compile(MCP_PROPS["id"]["pattern"])
+MCP_TRANSPORTS = tuple(MCP_PROPS["transport"]["enum"])
+MCP_TRANSPORT_FIELDS = {"stdio": ("command", "args"), "http": ("url",)}
+MCP_COMMAND = re.compile(MCP_PROPS["command"]["pattern"])
+MCP_ARG = re.compile(MCP_PROPS["args"]["items"]["pattern"])
+MCP_ARGS_MAX = MCP_PROPS["args"]["maxItems"]
+MCP_ENV_NAME = re.compile(MCP_PROPS["env_names"]["items"]["pattern"])
+MCP_ENV_MAX = MCP_PROPS["env_names"]["maxItems"]
+MCP_SCOPES = tuple(MCP_PROPS["scope_hint"]["enum"])
+MCP_TOUCHES = tuple(MCP_PROPS["touches"]["items"]["enum"])
+MCP_SECRET_WORD = r"(?:token|secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|credentials?)"
+MCP_SECRET_ASSIGN = re.compile(rf"(?i){MCP_SECRET_WORD}\s*[:=]\s*\S")
+MCP_SECRET_FLAG = re.compile(rf"(?i)--?(?!-|no-)[A-Za-z0-9_-]*{MCP_SECRET_WORD}")
 RELATIONSHIP_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b")
 FEATURED_MIN = V3_SCHEMA["$defs"]["listing_fields"]["properties"]["featured"]["minimum"]
 PACKAGE_SCHEMA = V2_SCHEMA["properties"]["package"]
@@ -138,7 +156,7 @@ class Failures(list):
 
 def worktree_files(root):
     files = {}
-    for top in ("listings", "receipts", "relationships"):
+    for top in ("listings", "receipts", "relationships", "mcp"):
         base = root / top
         if base.is_symlink() or (base.exists() and not base.is_dir()):
             files[top] = None
@@ -161,7 +179,7 @@ def git(root, *args, binary=False, safe=()):
 
 def commit_files(root, rev, safe=()):
     files = {}
-    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", "relationships", binary=True, safe=safe)
+    listing = git(root, "ls-tree", "-r", "-z", "--full-tree", rev, "--", "listings", "receipts", "relationships", "mcp", binary=True, safe=safe)
     for entry in filter(None, listing.split(b"\0")):
         meta, path = entry.decode("utf-8", "surrogateescape").split("\t", 1)
         mode, kind, sha = meta.split()
@@ -515,7 +533,7 @@ def scan_private(failures, path, data, referenced):
         return
     texts = [(f"line {n}", line) for n, line in enumerate(text.split("\n"), 1)
              if not (path.startswith("receipts/") and n == 13 and line == TOKEN_LINE)]
-    if path.startswith("listings/") or (path.startswith("relationships/") and path.endswith(".json")):
+    if path.startswith("listings/") or (path.startswith(("relationships/", "mcp/")) and path.endswith(".json")):
         try:
             texts += [("a decoded value", value) for value in strings(parse_json(data)[0])]
         except ValueError:
@@ -588,6 +606,101 @@ def check_relationship(failures, path, rel_id, data, listing_ids):
         if not (isinstance(value, str) and RELATIONSHIP_RECORDED_AT.fullmatch(value) and valid_date(value[:10])):
             failures.add(path, '"recorded_at" must be a UTC timestamp YYYY-MM-DDTHH:MM:SSZ',
                          "write a valid UTC timestamp such as 2026-12-16T00:00:00Z")
+
+
+def one_of(values):
+    return ", ".join(f'"{v}"' for v in values[:-1]) + f' or "{values[-1]}"'
+
+
+def check_mcp_list(failures, path, data, key, item_ok, item_rule, item_fix, limit=None):
+    if key not in data:
+        return []
+    items = data[key]
+    if not isinstance(items, list) or (limit is not None and len(items) > limit):
+        failures.add(path, f'"{key}" must be a list' + (f" of at most {limit} items" if limit is not None else ""),
+                     f"write {key} as a JSON list")
+        return []
+    seen = set()
+    for n, item in enumerate(items):
+        if not (isinstance(item, str) and item_ok(item)):
+            failures.add(path, f'"{key}[{n}]" must be {item_rule}', item_fix)
+        elif item in seen and key != "args":
+            failures.add(path, f'"{key}" names "{shown(item)}" twice', "keep one")
+        else:
+            seen.add(item)
+    return items
+
+
+def mcp_url_has_secret(url):
+    texts = [url, urllib.parse.unquote(url), urllib.parse.unquote_plus(url)]
+    query = urllib.parse.urlsplit(url).query
+    texts += [f"{name}={value}" for name, value in urllib.parse.parse_qsl(query, keep_blank_values=True)]
+    return any(MCP_SECRET_ASSIGN.search(text) for text in texts)
+
+
+def check_mcp(failures, path, mcp_id, data, listing_status):
+    for key in sorted(set(data) - MCP_FIELDS):
+        failures.add(path, f'unknown field "{shown(key, "key")}"',
+                     f"remove it: mcp.v1 has only {', '.join(sorted(MCP_FIELDS))}")
+    transport = data.get("transport")
+    if not (isinstance(transport, str) and transport in MCP_TRANSPORT_FIELDS):
+        transport = None
+    required = [*MCP_REQUIRED, *(MCP_TRANSPORT_FIELDS[transport] if transport else ())]
+    for key in required:
+        if key not in data:
+            failures.add(path, f'missing field "{key}"', "add it")
+    if transport:
+        for other, keys in MCP_TRANSPORT_FIELDS.items():
+            for key in keys:
+                if other != transport and key in data:
+                    failures.add(path, f'"{key}" is only for transport "{other}"',
+                                 f"remove it: transport \"{transport}\" uses {' and '.join(MCP_TRANSPORT_FIELDS[transport])}")
+    if "id" in data:
+        value = data["id"]
+        if not (isinstance(value, str) and MCP_ID.fullmatch(value)):
+            failures.add(path, '"id" must be a valid listing id', "use 2 to 40 lowercase letters, digits and hyphens")
+        else:
+            if MCP_ID.fullmatch(mcp_id) and value != mcp_id:
+                failures.add(path, f'"id" "{shown(value)}" does not match file name "{shown(mcp_id)}"',
+                             f"set id to {shown(mcp_id)} or rename the file")
+            if value not in listing_status:
+                failures.add(path, f'"id" "{shown(value)}" names no listing',
+                             "add a verified listings/<id>.json first, or remove this mcp file")
+            elif listing_status[value][0] != "verified":
+                failures.add(path, f'"id" names listing "{shown(value)}", which is not verified',
+                             "verify the listing first, or remove this mcp file")
+            elif listing_status[value][1] is None:
+                failures.add(path, f'"id" names listing "{shown(value)}", which has no valid package pin',
+                             "pin the listing's release with the package block listing v2 defines, or remove this mcp file")
+    if "transport" in data and transport is None:
+        failures.add(path, f'"transport" must be {one_of(MCP_TRANSPORTS)}', "use one of them")
+    if "scope_hint" in data and data["scope_hint"] not in MCP_SCOPES:
+        failures.add(path, f'"scope_hint" must be {one_of(MCP_SCOPES)}', "use one of them")
+    check_mcp_list(failures, path, data, "touches", lambda t: t in MCP_TOUCHES, one_of(MCP_TOUCHES), "use one of them")
+    check_mcp_list(failures, path, data, "env_names", MCP_ENV_NAME.fullmatch,
+                   "an environment variable name (A-Z, 0-9 and _, not starting with a digit), never its value",
+                   "write only the variable's name; the value stays on the user's machine", MCP_ENV_MAX)
+    secret_fix = "remove it: name the environment variable in env_names, never its value"
+    if "command" in data:
+        value = data["command"]
+        if not (isinstance(value, str) and MCP_COMMAND.fullmatch(value)):
+            failures.add(path, '"command" must be one program name with no space, not starting with -',
+                         "put the program in command and each argument in args")
+        elif MCP_SECRET_ASSIGN.search(value):
+            failures.add(path, '"command" looks like it holds a secret value', secret_fix)
+    args = check_mcp_list(failures, path, data, "args", MCP_ARG.fullmatch,
+                          "one argument of 1 to 500 characters with no line break or control character",
+                          "write each argument as its own list item", MCP_ARGS_MAX)
+    for n, arg in enumerate(args):
+        if not isinstance(arg, str):
+            continue
+        after_flag = n and isinstance(args[n - 1], str) and MCP_SECRET_FLAG.fullmatch(args[n - 1]) and not arg.startswith("-")
+        if MCP_SECRET_ASSIGN.search(arg) or after_flag:
+            failures.add(path, f'"args[{n}]" looks like it holds a secret value', secret_fix)
+    if "url" in data:
+        check_https(failures, path, "url", data["url"])
+        if isinstance(data["url"], str) and mcp_url_has_secret(data["url"]):
+            failures.add(path, '"url" looks like it holds a secret value', secret_fix)
 
 
 def check_tree(files):
@@ -670,6 +783,31 @@ def check_tree(files):
             failures.add(path, "must be one JSON object", "fix the JSON")
             continue
         check_relationship(failures, path, rel_id, data, listing_ids)
+    listing_status = {listing_id: (data.get("status"), package) for _, listing_id, data, _, package in listings}
+    for path in sorted(p for p, d in files.items() if p.startswith("mcp/") and d is not None):
+        if path == "mcp/README.md":
+            continue
+        name = PurePosixPath(path)
+        if len(name.parts) != 2 or name.suffix != ".json":
+            failures.add(path, "mcp/ holds only README.md and <id>.json files", "move or rename it")
+            continue
+        mcp_id = name.stem
+        if not MCP_ID.fullmatch(mcp_id):
+            failures.add(path, f'the file name "{shown(mcp_id)}" is not a valid id',
+                         "rename it to 2 to 40 lowercase letters, digits and hyphens")
+        try:
+            data, repeated = parse_json(files[path])
+        except (UnicodeDecodeError, ValueError) as error:
+            failures.add(path, f"is not standard JSON in UTF-8 ({str(error).splitlines()[0]})", "fix the JSON")
+            continue
+        if repeated:
+            for key in repeated:
+                failures.add(path, f'key "{shown(key, "key")}" appears twice', "keep one")
+            continue
+        if not isinstance(data, dict):
+            failures.add(path, "must be one JSON object", "fix the JSON")
+            continue
+        check_mcp(failures, path, mcp_id, data, listing_status)
     entries = []
     for path, listing_id, data, proof, package in listings:
         entry = {**data, "id": listing_id}
