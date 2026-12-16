@@ -8,11 +8,11 @@ Every agent-authored pull request must state its builder model family so an inde
 
 - **Pull request description:** include a `Builder:` line naming both harness and model family (for example `Builder: Cursor / Claude Opus 5.5`, `Builder: OpenAI Codex (gpt-6.2-sol)`, `Builder: Google Antigravity, Gemini 4 Neon`, or `Builder: Cursor / Grok 4.7`). Never write only a multi-model harness name such as `Cursor`. Human contributors write `Builder: human`.
 - **Commits:** include a `Built-by: <model>` trailer (for example `Built-by: claude-opus-5-5`, `Built-by: gpt-6.2-sol`, `Built-by: gemini-4-neon`, or `Built-by: grok-4-7`) on every non-merge commit, and use a GitHub noreply commit author and committer email.
-- **Check locally before opening a pull request:**
+- **Check locally before opening a pull request** (substitute the path to your saved pull request description for `pr-body.md`):
 
 ```sh
 python3 -I check/check.py check
-python3 -I check/check.py check-builder --body-file <pr-body.md>
+python3 -I check/check.py check-builder --body-file pr-body.md
 python3 -I check/test_check.py -v
 ```
 
