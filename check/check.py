@@ -100,6 +100,11 @@ BUILDER_FAMILIES = (
     ("llama", re.compile(r"(?<![A-Za-z0-9])llama(?![A-Za-z0-9])", re.I)),
     ("mistral", re.compile(r"(?<![A-Za-z0-9])mistral(?![A-Za-z0-9])", re.I)),
 )
+COMMIT_EMAIL = re.compile(
+    r"(?:[1-9][0-9]*\+[A-Za-z0-9][A-Za-z0-9-]*(?:\[bot\])?|[A-Za-z0-9][A-Za-z0-9-]*)@users\.noreply\.github\.com"
+)
+COMMIT_IDENTITY = re.compile(r".* <([^<>]*)> [0-9]+ [+-][0-9]{4}")
+COMMIT_TRAILER = re.compile(r"^(?:Built-by|Fixed-by):[ \t]+(\S.*)$", re.I)
 
 FALSE_VERIFIED_FIX = "drop status to listed, or add the proof"
 RECEIPT_KEYS = {"receipt"}
@@ -1100,26 +1105,114 @@ def _builder_designation(value):
     return families[0], None
 
 
-def check_builder_body(body):
+def _parse_builder_body(body):
     values = []
     for line in _visible_markdown_lines(body):
         found = BUILDER_LINE.fullmatch(line.rstrip())
         if found:
             values.append(found.group(1).strip())
     if not values:
-        return "missing a Builder: line naming human or a recognized model family"
+        return None, "missing a Builder: line naming human or a recognized model family"
     if any("<" in value and ">" in value for value in values):
-        return "Builder: line still has an unfilled placeholder"
+        return None, "Builder: line still has an unfilled placeholder"
     designations = []
     for value in values:
         designation, problem = _builder_designation(value)
         if problem:
-            return problem
+            return None, problem
         if designation not in designations:
             designations.append(designation)
     if len(designations) > 1:
-        return f"conflicting Builder/Built-by designations ({', '.join(designations)}); name one model family or 'human'"
+        return None, f"conflicting Builder/Built-by designations ({', '.join(designations)}); name one model family or 'human'"
+    return designations[0], None
+
+
+def check_builder_body(body):
+    return _parse_builder_body(body)[1]
+
+
+def allowed_commit_email(role, value):
+    return bool(COMMIT_EMAIL.fullmatch(value)) or (role == "committer" and value == "noreply@github.com")
+
+
+def _commit_trailer_problem(message):
+    paragraphs = [p for p in re.split(r"\r?\n[ \t]*\r?\n", message.strip()) if p.strip()]
+    lines = paragraphs[-1].splitlines() if len(paragraphs) >= 2 else []
+    values = [m.group(1).strip() for line in lines for m in (COMMIT_TRAILER.fullmatch(line.strip()),) if m]
+    if not values:
+        return "missing a Built-by: or Fixed-by: trailer in the trailing paragraph"
+    if any("<" in value and ">" in value for value in values):
+        return "Built-by:/Fixed-by: trailer still has an unfilled placeholder"
+    if not any(pattern.search(value) for value in values for _, pattern in BUILDER_FAMILIES):
+        return "Built-by:/Fixed-by: trailer names no recognized model family"
     return None
+
+
+def _resolve_commit(root, ref, label):
+    if not ref or ref.startswith("-"):
+        return None, f"unreadable {label} revision"
+    try:
+        sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}",
+                  safe=("--no-replace-objects",)).strip()
+    except SystemExit:
+        return None, f"unreadable {label} revision"
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return None, f"unreadable {label} revision"
+    return sha, None
+
+
+def check_commits(root, base, rev, body):
+    base_sha, base_err = _resolve_commit(root, base, "base")
+    if base_err:
+        return 0, [base_err]
+    rev_sha, rev_err = _resolve_commit(root, rev, "rev")
+    if rev_err:
+        return 0, [rev_err]
+    try:
+        hashes = git(root, "rev-list", f"{base_sha}..{rev_sha}", safe=("--no-replace-objects",)).splitlines()
+    except SystemExit:
+        return 0, ["could not enumerate commits in base..rev"]
+    is_human = _parse_builder_body(body) == ("human", None)
+    problems = []
+    for sha in hashes:
+        try:
+            raw = git(root, "cat-file", "commit", sha, binary=True, safe=("--no-replace-objects",))
+        except SystemExit:
+            problems.append(f"{sha[:12]}: could not read commit object")
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        headers, _, message = text.partition("\n\n")
+        header_lines = headers.splitlines()
+        for role in ("author", "committer"):
+            rows = [line for line in header_lines if line.startswith(role + " ")]
+            email = COMMIT_IDENTITY.fullmatch(rows[0]) if len(rows) == 1 else None
+            if not email or not allowed_commit_email(role, email.group(1)):
+                problems.append(f"{sha[:12]}: {role} email is not an allowed GitHub noreply address (C3)")
+        parents = [line for line in header_lines if line.startswith("parent ")]
+        if not is_human and len(parents) < 2:
+            trailer_problem = _commit_trailer_problem(message)
+            if trailer_problem:
+                problems.append(f"{sha[:12]}: {trailer_problem}")
+    return len(hashes), problems
+
+
+def cmd_check_commits(args):
+    if args.body_file == "-":
+        body = sys.stdin.read()
+    else:
+        try:
+            body = Path(args.body_file).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"check-commits: refused, could not read body file ({type(error).__name__})")
+            return 1
+    count, problems = check_commits(Path.cwd(), args.base, args.rev, body)
+    if problems:
+        print(f"check-commits: refused, {len(problems)} problem{'s' if len(problems) != 1 else ''}:")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print(f"check-commits: ok, {count} commit{'s' if count != 1 else ''} checked")
+    return 0
 
 
 def cmd_check_builder(args):
@@ -1200,6 +1293,11 @@ def main(argv):
     builder = commands.add_parser("check-builder", help="check that a pull request body names human or a model family")
     builder.add_argument("--body-file", required=True, help="markdown file with the pull request body, or - for stdin")
     builder.set_defaults(run=cmd_check_builder)
+    commits = commands.add_parser("check-commits", help="check commits in base..rev for C3 noreply emails and Built-by trailers")
+    commits.add_argument("--base", required=True, help="base commit SHA or ref")
+    commits.add_argument("--rev", default="HEAD", help="head commit SHA or ref (default HEAD)")
+    commits.add_argument("--body-file", required=True, help="markdown file with the pull request body, or - for stdin")
+    commits.set_defaults(run=cmd_check_commits)
     args = parser.parse_args(argv)
     return args.run(args)
 

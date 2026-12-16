@@ -2207,9 +2207,28 @@ class CheckCommits(Temp):
         self.assertEqual(bad_base.returncode, 1, bad_base.stdout + bad_base.stderr)
         self.assertIn("check-commits: refused", bad_base.stdout + bad_base.stderr)
 
-        flag_base = self._run_commits(repo, "--all", "Builder: human\n")
+        body_path = Path(tempfile.mkdtemp(dir=self.tmp)) / "body.md"
+        body_path.write_text("Builder: human\n", encoding="utf-8")
+        flag_base = run("check-commits", "--base=--all", "--rev", "HEAD", "--body-file", str(body_path), cwd=repo)
         self.assertEqual(flag_base.returncode, 1, flag_base.stdout + flag_base.stderr)
         self.assertIn("check-commits: refused", flag_base.stdout + flag_base.stderr)
+
+        flag_rev = run("check-commits", "--base", base, "--rev=--all", "--body-file", str(body_path), cwd=repo)
+        self.assertEqual(flag_rev.returncode, 1, flag_rev.stdout + flag_rev.stderr)
+        self.assertIn("check-commits: refused", flag_rev.stdout + flag_rev.stderr)
+
+        # Multiple bad commits in base..rev are all reported in one run without echoing emails.
+        c_c3 = self._commit(
+            repo, {"one.txt": "1\n"}, "like #87: has trailer, bad email\n\nBuilt-by: grok-4.7\n",
+            author=("Bot", "agent@vendor.example"), committer=("Bot", "agent@vendor.example"),
+        )
+        c_tr = self._commit(repo, {"two.txt": "2\n"}, "like #72: valid email, missing trailer\n")
+        multi = self._run_commits(repo, base, "Builder: Cursor / Grok 4.7\n", via_stdin=True)
+        multi_out = multi.stdout + multi.stderr
+        self.assertEqual(multi.returncode, 1, multi_out)
+        self.assertIn(c_c3[:12], multi_out)
+        self.assertIn(c_tr[:12], multi_out)
+        self.assertNotIn("agent@vendor.example", multi_out)
 
         self.assertEqual(marker.read_text(encoding="utf-8"), "keep\n")
 
@@ -2217,7 +2236,7 @@ class CheckCommits(Temp):
     def test_workflow_wires_check_commits_safely_with_env_and_fallback(self):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertRegex(text, r"pull_request:\s*\n(?:[ ]+#.*\n)*[ ]+types:\s*\[opened,\s*synchronize,\s*reopened,\s*edited\]")
-        self.assertIn("PR_BODY: ${{ github.event.pull_request.body }}", text)
+        self.assertEqual(text.count("PR_BODY: ${{ github.event.pull_request.body }}"), 2)
 
         steps = workflow_steps()
         check_commit_steps = [s for s in steps["check"] if "check-commits" in s["run"]]
@@ -2230,6 +2249,7 @@ class CheckCommits(Temp):
         cand_steps = [s for s in steps["candidate-check"] if "check-commits" in s["run"]]
         self.assertEqual(len(cand_steps), 1, "candidate-check must run check-commits when gate changes")
         self.assertNotIn("${{", cand_steps[0]["run"])
+        self.assertIn('[ "$EVENT" = pull_request ]', cand_steps[0]["run"])
 
         # Execute the actual check job step script on a synthetic repo:
         # 1) Old base check without check-commits -> exits 0 with fallback notice.
@@ -2238,6 +2258,7 @@ class CheckCommits(Temp):
         trusted = work / "trusted/check"
         repo.mkdir(parents=True)
         trusted.mkdir(parents=True)
+        shutil.copytree(ROOT / "schema", work / "trusted/schema")
         self._git(repo, "init", "-q", "-b", "main")
         base = self._commit(repo, {"README.md": "base\n"}, "base", author=self.NOREPLY_HUMAN)
         self._commit(repo, {"a.txt": "ok\n"}, "work\n\nBuilt-by: gemini-4-neon\n")
