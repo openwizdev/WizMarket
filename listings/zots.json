@@ -1,0 +1,21 @@
+{
+  "name": "Zots",
+  "summary": "Mac menu bar app that watches Claude Code, Codex and Cursor sessions and hands tasks between agents; free for individual developers.",
+  "tags": [
+    "agent-ops",
+    "macos",
+    "coding-agents",
+    "free-tier"
+  ],
+  "url": "https://zots.dev/",
+  "plugs_into": "The coding agents already running on an OpenWiz host Mac (macOS 14 or later)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Pricing: Individual free, Team $10/seat/month yearly",
+      "url": "https://dev.to/entelligence-ai/meet-zots-the-control-panel-for-your-coding-agents-1fgl"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "GLM 5.3 (free on OpenRouter)",
+  "summary": "Z.ai's 1M-context model for coding and long agent tasks, free to call on OpenRouter as z-ai/glm-5.3:free since Dec 15, 2026.",
+  "tags": [
+    "model",
+    "coding",
+    "openrouter",
+    "free-tier"
+  ],
+  "url": "https://openrouter.ai/z-ai/glm-5.3:free",
+  "plugs_into": "A driver's model, through any OpenRouter-compatible harness",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own OpenRouter API key",
+  "links": [
+    {
+      "label": "Added to OpenRouter's free list on Dec 15, 2026",
+      "url": "https://freemodelboard.com/changes/"
+    }
+  ],
+  "status": "listed"
+}

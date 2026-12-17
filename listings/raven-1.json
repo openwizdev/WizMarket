@@ -1,0 +1,22 @@
+{
+  "name": "raven-1 (LangChain)",
+  "summary": "Agent trajectory evaluator, free until Jan 1, 2027 00:00 UTC; then $0.00075 per request plus $0.0025 per 1M input tokens.",
+  "tags": [
+    "evals",
+    "trajectory-model",
+    "api",
+    "free-until-2027"
+  ],
+  "url": "https://www.langchain.com/blog/raven-1-evaluating-agent-trajectories",
+  "plugs_into": "Reviewing a fleet's agent trajectories, through the LangSmith LLM Gateway or OpenRouter",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own LangSmith API key",
+  "links": [
+    {
+      "label": "Free until Jan 1, 2027 00:00 UTC (docs)",
+      "url": "https://docs.langchain.com/langsmith/trajectory-model-direct-calls"
+    }
+  ],
+  "status": "listed"
+}
