@@ -1,0 +1,22 @@
+{
+  "name": "Context.dev Search Everything",
+  "summary": "One search API for web, news, papers, people and companies; free plan has 1,000 credits a month, no card; web is 1 credit per 10 results.",
+  "tags": [
+    "web-search",
+    "scraping",
+    "api",
+    "free-tier"
+  ],
+  "url": "https://www.context.dev/",
+  "plugs_into": "An agent's web search and scrape tools, over its API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Context.dev API key",
+  "links": [
+    {
+      "label": "Search Everything launch and pricing (changelog)",
+      "url": "https://docs.context.dev/changelog"
+    }
+  ],
+  "status": "listed"
+}
