@@ -1,0 +1,22 @@
+{
+  "name": "viewtower.ai",
+  "summary": "Open-source client plus a managed platform free for up to 3 users, syncing skills, MCP servers and tool rules across a team.",
+  "tags": [
+    "skills",
+    "mcp",
+    "governance",
+    "team",
+    "free-tier"
+  ],
+  "url": "https://viewtower.ai",
+  "plugs_into": "Claude Code, Codex, OpenCode, GitHub Copilot and Cursor, with allow, block or ask guardrails and audit trails",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Product Hunt launch, Dec 14-15, 2026",
+      "url": "https://www.producthunt.com/products/viewtower-ai"
+    }
+  ],
+  "status": "listed"
+}

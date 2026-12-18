@@ -1,0 +1,21 @@
+{
+  "name": "Sakana Code",
+  "summary": "Coding agent: $10 launch credits once per account, new or existing, from Dec 15, 2026 until 23:59 JST Jan 31, 2027, while supplies last.",
+  "tags": [
+    "coding-agent",
+    "open-source",
+    "cli",
+    "free-credits"
+  ],
+  "url": "https://sakana.ai/code/",
+  "plugs_into": "A free macOS app (Apple Silicon or Intel) and a macOS or Linux CLI on the Sakana API Platform",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Launch credits through 23:59 JST Jan 31, 2027",
+      "url": "https://sakana.ai/sakana-code-release/"
+    }
+  ],
+  "status": "listed"
+}
