@@ -6,27 +6,18 @@ The registry behind [openwiz.dev/market](https://openwiz.dev/market): drivers, h
 
 ## Publish your own
 
-1. **Fork** this repository.
-2. **Add `listings/<id>.json`**, where `<id>` is 2 to 40 lowercase letters, digits or hyphens. Start from the minimal example:
+1. Fork WizMarket and create a branch in your local fork.
+2. From the repository root, replace the example details and run this command. Choose an unused id of 2 to 40 lowercase letters, digits or hyphens. Use your GitHub login for the publisher.
 
-   ```json
-   {
-     "name": "My tool",
-     "summary": "A small tool that does one thing for OpenWiz fleets.",
-     "tags": ["mcp-server"],
-     "url": "https://example.com/my-tool",
-     "plugs_into": "The agent's MCP servers",
-     "publisher": "example-publisher",
-     "stage": "available",
-     "status": "listed"
-   }
+   ```sh no-run: creates a listing in a local fork
+   python3 -I tools/scaffold/new.py --id my-tool --kind mcp-server \
+     --name "My tool" --summary "Find open tasks for a fleet." \
+     --url https://example.com/my-tool --publisher example-publisher \
+     --plugs-into "The agent's MCP servers"
    ```
 
-3. **Run the check and open a pull request:**
-
-   ```sh no-run: runs from a WizMarket checkout
-   python3 -I check/check.py check   # prints "check: ok, ..." and exits 0
-   ```
+3. Review `listings/my-tool.json`. The command checks the registry locally and creates one **Listed** file. It never replaces an existing listing or contacts GitHub. The optional `--plugs-into` defaults to `OpenWiz`.
+4. Run the three printed commands to stage the file, commit it and open one pull request. To preview the report for your committed changes locally, run `python3 -I check/creator_report.py --base origin/main --rev HEAD`. A pinned skill still needs a passing CI check to earn **Verified**.
 
 Optional: link your OpenWiz listing page (`https://openwiz.dev/market/<id>/`) from your listing's README so readers can find its status and receipts.
 
