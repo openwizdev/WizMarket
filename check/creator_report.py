@@ -31,6 +31,9 @@ def verdict(path, files, base):
     if failures:
         return claim, *invalid[1:]
 
+    if data["status"] == "listed" and "proof" in data:
+        return claim, "None: invalid listing", "Remove proof, or set status to verified."
+
     kit = bool(set(tags) & {"driver", "harness"})
     skill = "skill" in tags
     if not kit and not skill:
