@@ -25,7 +25,7 @@ def main():
                    plugs_into=args.plugs_into, publisher=args.publisher,
                    stage="available", status="listed")
     try:
-        # Validate a private snapshot. Only expose complete bytes, even on interruption.
+        # DATA LOSS: Never open the destination for writing. Link only a complete, checked file.
         with tempfile.TemporaryDirectory(dir=".") as tmp:
             staged = Path(tmp) / path
             for folder in ("listings", "receipts", "relationships", "mcp"):

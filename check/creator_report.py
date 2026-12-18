@@ -12,6 +12,8 @@ def verdict(path, files, base):
     if path not in files:
         return "removed", "None: listing removed", "Restore the listing to submit it again."
     invalid = ("invalid", "None: invalid listing", "Fix the listing with check.py check.")
+    if files[path] is None:
+        return invalid
     try:
         data, repeated = CHECK["parse_json"](files[path])
     except (ValueError, TypeError, RecursionError):
@@ -19,7 +21,6 @@ def verdict(path, files, base):
     if repeated or not isinstance(data, dict) or data.get("status") not in ("listed", "verified"):
         return invalid
     claim = data["status"].title()
-    # A downgrade to Listed is possible only if the underlying listing is valid.
     listed = dict(data, status="listed")
     listed.pop("proof", None)
     failures = CHECK["Failures"]()
