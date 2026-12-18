@@ -51,6 +51,22 @@ class Report(unittest.TestCase):
         self.assertIn("Claimed: Listed", result.stdout)
         self.assertEqual(result.stdout.count("Next:"), 2)
 
+    def test_listed_with_proof(self):
+        """catches: granting Listed after silently dropping a forbidden proof field."""
+        pin = dict(source="example-publisher/tool@" + "a" * 40, check="python3 check.py")
+        for tags, proof in [(["mcp-server"], {}), (["skill"], pin),
+                            (["driver"], self.data["proof"]), (["harness"], None),
+                            (["driver", "skill"], pin)]:
+            with self.subTest(tags=tags):
+                listing = dict(self.data, tags=tags, status="listed", proof=proof)
+                self.path.write_text(json.dumps(listing))
+                self.commit()
+                result = self.report()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Claimed: Listed", result.stdout)
+                self.assertIn("Granted: None: invalid listing", result.stdout)
+                self.assertIn("Next: Remove proof, or set status to verified.", result.stdout)
+
     def test_receipt(self):
         """catches: treating a receipt path or a changed merged receipt as proof."""
         self.path.write_text(json.dumps(dict(self.data, name="Updated")))
