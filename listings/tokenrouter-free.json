@@ -1,0 +1,26 @@
+{
+  "name": "TokenRouter Free Models",
+  "summary": "Unified LLM gateway offering DeepSeek V4.1 Flash 1214, 1017, and GLM 5.3 Flash at $0 input / $0 output per 1M tokens on every account.",
+  "tags": [
+    "driver",
+    "api",
+    "gateway",
+    "free-tier"
+  ],
+  "url": "https://www.tokenrouter.com/models/",
+  "plugs_into": "An agent's LLM driver over OpenAI, Claude, or Gemini API formats",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own TokenRouter API key",
+  "links": [
+    {
+      "label": "TokenRouter feature guide",
+      "url": "https://www.tokenrouter.com/docs/tokenrouter-feature-guide"
+    },
+    {
+      "label": "DeepSeek V4.1 Flash 1214 free-tier coverage",
+      "url": "https://aifree.dev/news/tokenrouter-adds-deepseek-v4-1-flash-1214-to-free-tier"
+    }
+  ],
+  "status": "listed"
+}

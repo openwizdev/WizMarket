@@ -1,0 +1,30 @@
+{
+  "name": "Taste Engine Search API & MCP",
+  "summary": "Design reference search API and MCP server for UI-building agents; anonymous auth.md gives 100 free trial credits with no human signup.",
+  "tags": [
+    "mcp-server",
+    "api",
+    "design",
+    "free-tier"
+  ],
+  "url": "https://tastelabs.com/search",
+  "plugs_into": "An agent's MCP servers (streamable HTTP) or HTTP tools",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "anonymous agent trial via auth.md (100 credits) or Taste Labs API key",
+  "links": [
+    {
+      "label": "Agentic anonymous registration (auth.md)",
+      "url": "https://tastelabs.com/auth.md"
+    },
+    {
+      "label": "Introducing the Taste Search API (Dec 16, 2026)",
+      "url": "https://tastelabs.com/blog/introducing-the-taste-search-api"
+    },
+    {
+      "label": "Taste Engine MCP server docs",
+      "url": "https://docs.tastelabs.com/ai-tools/mcp"
+    }
+  ],
+  "status": "listed"
+}

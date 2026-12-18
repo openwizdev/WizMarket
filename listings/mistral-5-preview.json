@@ -1,0 +1,26 @@
+{
+  "name": "Mistral 5 Flash & Nano",
+  "summary": "Open-weight 1M-context coding MoE models (Dec 17); 50% off on OpenRouter from $0.042/$0.12 (Nano) and $0.084/$0.24 (Flash) per 1M tokens.",
+  "tags": [
+    "driver",
+    "model",
+    "open-weights",
+    "discount"
+  ],
+  "url": "https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview",
+  "plugs_into": "An agent's LLM driver via Mistral API, OpenRouter, or self-hosted weights",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Mistral API or OpenRouter key, or local open weights",
+  "links": [
+    {
+      "label": "Mistral 5 Flash on OpenRouter (50% off)",
+      "url": "https://openrouter.ai/mistralai/mistral-5-flash"
+    },
+    {
+      "label": "Mistral 5 Nano on OpenRouter (50% off)",
+      "url": "https://openrouter.ai/mistralai/mistral-5-nano"
+    }
+  ],
+  "status": "listed"
+}
