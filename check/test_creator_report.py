@@ -90,3 +90,12 @@ class Report(unittest.TestCase):
         bad = self.report("missing")
         self.assertNotEqual(bad.returncode, 0)
         self.assertEqual(bad.stdout, "")
+
+    def test_link(self):
+        """catches: dereferencing a candidate link or losing subsequent report blocks."""
+        self.path.unlink()
+        self.path.symlink_to("../example")
+        self.commit()
+        result = self.report()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("None: invalid listing", result.stdout)
