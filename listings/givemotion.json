@@ -1,0 +1,21 @@
+{
+  "name": "givemotion",
+  "summary": "Free MIT open-source motion-graphics video engine and agent skill for coding agents (Claude Code, Codex, Cursor) to render 1080p MP4s.",
+  "tags": [
+    "skill",
+    "video",
+    "open-source",
+    "mit"
+  ],
+  "url": "https://givemotion.org/",
+  "plugs_into": "A coding agent's skills and local CLI tools",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "GitHub repository (MIT)",
+      "url": "https://github.com/givemotion/givemotion"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Freepi CLI & Inference API",
+  "summary": "Free ad-supported coding CLI and OpenAI/Anthropic API ($0, no card): unlimited DeepSeek V4.1 Flash + daily allowance (free traces logged).",
+  "tags": [
+    "harness",
+    "driver",
+    "api",
+    "free-tier"
+  ],
+  "url": "https://freepi.ai/",
+  "plugs_into": "A coding agent's CLI or OpenAI/Anthropic-compatible LLM driver",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Freepi account and API key (no card)",
+  "links": [
+    {
+      "label": "Freepi pricing and free tier rules",
+      "url": "https://freepi.ai/pricing"
+    },
+    {
+      "label": "Freepi Inference API docs",
+      "url": "https://freepi.ai/docs/api"
+    }
+  ],
+  "status": "listed"
+}
