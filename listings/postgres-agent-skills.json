@@ -1,0 +1,16 @@
+{
+  "name": "Postgres agent skills",
+  "summary": "Free Apache-2.0 skills for Postgres 17, 18, and 19, out 7 Dec 2026. Five install by default.",
+  "tags": ["skill", "postgres"],
+  "url": "https://github.com/postgres-ai/postgresai/tree/main/skills",
+  "plugs_into": "The skills an OpenWiz agent runs",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Release announcement",
+      "url": "https://postgres.ai/blog/20261207-postgres-agent-skills"
+    }
+  ],
+  "status": "listed"
+}
