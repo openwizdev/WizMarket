@@ -1,0 +1,20 @@
+{
+  "name": "T3 Code",
+  "summary": "Free MIT control plane. v0.1.16 on 12 Dec 2026 groups threads across machines. It drives agents you already pay for and sells no tokens.",
+  "tags": ["harness", "coding"],
+  "url": "https://t3.codes",
+  "plugs_into": "Coding agents you already run, from a desktop, browser, or phone",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "v0.1.16 release",
+      "url": "https://github.com/pingdotgg/t3code/releases/tag/v0.1.16"
+    },
+    {
+      "label": "MIT source",
+      "url": "https://github.com/pingdotgg/t3code"
+    }
+  ],
+  "status": "listed"
+}

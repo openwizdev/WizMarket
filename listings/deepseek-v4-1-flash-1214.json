@@ -1,0 +1,24 @@
+{
+  "name": "DeepSeek-V4.1-Flash-1214",
+  "summary": "MIT weights, 14 Dec 2026: 763B parameters, 1M context. deepseek-flash stays $0.30 in and $1.20 out per 1M tokens at peak; off-peak is half.",
+  "tags": ["model", "coding", "open-weights"],
+  "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "plugs_into": "A coding-agent harness that calls the DeepSeek API, Vercel AI Gateway, or these weights",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Same API price on 14 Dec 2026",
+      "url": "https://api-docs.deepseek.com/updates"
+    },
+    {
+      "label": "API prices",
+      "url": "https://api-docs.deepseek.com/quick_start/pricing"
+    },
+    {
+      "label": "On Vercel AI Gateway",
+      "url": "https://vercel.com/changelog/deepseek-v4-1-flash-1214-now-available-on-ai-gateway"
+    }
+  ],
+  "status": "listed"
+}
