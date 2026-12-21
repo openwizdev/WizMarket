@@ -1,0 +1,22 @@
+{
+  "name": "INTELLECT-4 (Free on OpenRouter)",
+  "summary": "Free ($0/M in & out) 284B/13B MoE recursive agent model on OpenRouter (1M ctx) for long-horizon coding and multi-agent loops.",
+  "tags": [
+    "driver",
+    "api",
+    "free-tier",
+    "open-weights"
+  ],
+  "url": "https://openrouter.ai/prime-intellect/intellect-4:free",
+  "plugs_into": "An OpenAI-compatible LLM driver (via OpenRouter)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own OpenRouter account and API key",
+  "links": [
+    {
+      "label": "Prime Intellect INTELLECT-4 release blog",
+      "url": "https://www.primeintellect.ai/blog/intellect-4"
+    }
+  ],
+  "status": "listed"
+}

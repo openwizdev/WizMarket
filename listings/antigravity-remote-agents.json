@@ -1,0 +1,16 @@
+{
+  "name": "Google Antigravity Remote Agents",
+  "summary": "Free-tier Google-managed cloud coding agents (personal Google accounts): run repo tasks, terminal & browser in isolated sandboxes.",
+  "tags": [
+    "harness",
+    "cloud",
+    "sandbox",
+    "free-tier"
+  ],
+  "url": "https://antigravity.google/docs/remote-agents.md",
+  "plugs_into": "Cloud coding-agent harness (Web, Antigravity App, or Antigravity CLI)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own personal Google account (Free plan supported)",
+  "status": "listed"
+}

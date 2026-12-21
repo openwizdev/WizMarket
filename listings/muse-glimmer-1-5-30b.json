@@ -1,0 +1,16 @@
+{
+  "name": "Meta Muse Glimmer 1.5 (30B)",
+  "summary": "Free Apache 2.0 open-weight 30B local coding/agent model from Meta (1M+ ctx, text/image/video in) for $0-API-cost local fleets.",
+  "tags": [
+    "driver",
+    "open-weights",
+    "local",
+    "free-tier"
+  ],
+  "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B",
+  "plugs_into": "A local OpenAI-compatible LLM driver",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "no login required (local Apache 2.0 weights)",
+  "status": "listed"
+}
