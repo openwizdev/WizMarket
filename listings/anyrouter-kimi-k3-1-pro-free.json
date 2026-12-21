@@ -1,0 +1,21 @@
+{
+  "name": "AnyRouter Kimi K3.1 Pro (Free Route)",
+  "summary": "Free ($0) OpenAI/Anthropic-compatible route for Kimi K3.1 Pro (1M ctx, vision, thinking; normally $2/$10 per M) via NVIDIA NIM.",
+  "tags": [
+    "driver",
+    "api",
+    "free-tier"
+  ],
+  "url": "https://anyrouter.dev/",
+  "plugs_into": "An OpenAI- or Anthropic-compatible LLM driver",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own AnyRouter account and API key",
+  "links": [
+    {
+      "label": "AnyRouter Kimi K3.1 Pro free route announcement (Dec 18 update)",
+      "url": "https://anyrouter.dev/blog/releases/kimi-k3-1-pro-free"
+    }
+  ],
+  "status": "listed"
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Impulse AI ML Engineer MCP",
+  "summary": "Free ($0, no card) remote MCP ML-engineer agent: 100 API calls/mo plus free model building, testing & retraining for coding agents.",
+  "tags": [
+    "mcp-server",
+    "skill",
+    "free-tier"
+  ],
+  "url": "https://www.impulselabs.ai/",
+  "plugs_into": "The agent's MCP servers (https://api.impulselabs.ai/api/mcp-http)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Impulse AI OAuth account (no credit card needed)",
+  "links": [
+    {
+      "label": "Impulse AI pricing ($0 Free tier)",
+      "url": "https://www.impulselabs.ai/pricing"
+    }
+  ],
+  "status": "listed"
+}
