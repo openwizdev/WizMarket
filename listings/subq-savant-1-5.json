@@ -1,0 +1,22 @@
+{
+  "name": "SubQ Savant 1.5 (OpenRouter 50% Off)",
+  "summary": "50% off Dec 21 release on OpenRouter: 4.2M-token context reasoning model at $0.05/M in, $0.005/M cache read, and $0.25/M out.",
+  "tags": [
+    "driver",
+    "api",
+    "model",
+    "coding"
+  ],
+  "url": "https://openrouter.ai/subquadratic/subq-savant-1.5",
+  "plugs_into": "An OpenAI-compatible LLM driver (via OpenRouter)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own OpenRouter account and API key",
+  "links": [
+    {
+      "label": "OpenRouter launch announcement on X",
+      "url": "https://x.com/OpenRouter/status/2135128609803411524"
+    }
+  ],
+  "status": "listed"
+}

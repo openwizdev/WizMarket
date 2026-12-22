@@ -1,0 +1,22 @@
+{
+  "name": "ci-tuneup (Groundbox Agent Skill)",
+  "summary": "Free MIT agent skill (no account): measures GitHub Actions runs via gh, checks 32 CI patterns, and opens speed/cost fixes on a branch.",
+  "tags": [
+    "skill",
+    "ci",
+    "github-actions",
+    "open-source"
+  ],
+  "url": "https://github.com/Ground-box/skills",
+  "plugs_into": "Any coding agent that reads SKILL.md skills (Claude Code, Codex, Cursor, OpenWiz)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own local gh CLI login (no Groundbox account required)",
+  "links": [
+    {
+      "label": "Groundbox tuneups docs",
+      "url": "https://groundbox.dev/docs/tuneups"
+    }
+  ],
+  "status": "listed"
+}
