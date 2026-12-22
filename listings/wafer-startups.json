@@ -1,0 +1,16 @@
+{
+  "name": "Wafer for Startups ($1k-$10k Free Credits)",
+  "summary": "$1,000-$10,000 in free Zero Data Retention inference credits for startups to run open-model evals with their coding agent.",
+  "tags": [
+    "driver",
+    "api",
+    "free-credits",
+    "evals"
+  ],
+  "url": "https://www.wafer.ai/startups",
+  "plugs_into": "An OpenAI-compatible LLM driver for coding-agent evals",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "apply with work email for a Wafer startup account and API key",
+  "status": "listed"
+}

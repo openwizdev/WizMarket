@@ -1,0 +1,16 @@
+{
+  "name": "Gemini Helium (Free Tier on Gemini API)",
+  "summary": "Free tier ($0 in/out/cache, vs $1.50/$7.50 paid) on Gemini API: 1M ctx, 5 thinking levels for parallel subagents (data used to improve).",
+  "tags": [
+    "driver",
+    "api",
+    "free-tier",
+    "model"
+  ],
+  "url": "https://ai.google.dev/gemini-api/docs/pricing",
+  "plugs_into": "A Gemini API or OpenAI-compatible LLM driver",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Google AI Studio / Gemini API key",
+  "status": "listed"
+}

@@ -1,0 +1,16 @@
+{
+  "name": "jcode",
+  "summary": "Free, open-source Rust coding-agent harness built to run multiple coding agents in parallel via one shared background process.",
+  "tags": [
+    "harness",
+    "cli",
+    "open-source",
+    "rust"
+  ],
+  "url": "https://github.com/1jehuang/jcode",
+  "plugs_into": "OpenWiz local driver or standalone multi-agent coding harness",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own model provider API keys or CLI logins",
+  "status": "listed"
+}
