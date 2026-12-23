@@ -1,0 +1,21 @@
+{
+  "name": "Fireworks Flex and Spot",
+  "summary": "Serverless inference tiers at 50% off Standard (up to 75% lower cost), with free cached input on DeepSeek V4.1 Flash 1214 Flex.",
+  "tags": [
+    "inference",
+    "serverless",
+    "driver",
+    "deal"
+  ],
+  "url": "https://fireworks.ai/blog/flex-spot-generally-available",
+  "plugs_into": "OpenWiz coding-agent harnesses and background fleets via the Fireworks serverless API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Spot Serverless docs",
+      "url": "https://docs.fireworks.ai/guides/spot-serverless"
+    }
+  ],
+  "status": "listed"
+}

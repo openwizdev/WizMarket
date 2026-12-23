@@ -1,0 +1,15 @@
+{
+  "name": "Particle-1 (free)",
+  "summary": "$0/M input and output on OpenRouter for Particle AI's 1M-context token-efficient agentic coding model based on DeepSeek V4.1 Flash.",
+  "tags": [
+    "model",
+    "coding",
+    "free-tier",
+    "openrouter"
+  ],
+  "url": "https://openrouter.ai/particle-ai/particle-1:free",
+  "plugs_into": "Any OpenWiz coding-agent harness calling OpenRouter (particle-ai/particle-1:free)",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
