@@ -1,0 +1,21 @@
+{
+  "name": "Pi Roam",
+  "summary": "Free public alpha of Earendil's self-hosted multiplayer agentic OS built on Pi; runs on your machine with agent-authored plugins.",
+  "tags": [
+    "harness",
+    "agent-os",
+    "self-hosted",
+    "coding"
+  ],
+  "url": "https://docs.earendil.com/pi/latest/roam",
+  "plugs_into": "OpenWiz agent fleets and multiplayer coding workspaces running on your own machines",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Public alpha announcement",
+      "url": "https://earendil.com/posts/pi-roam/"
+    }
+  ],
+  "status": "listed"
+}

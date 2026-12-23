@@ -1,0 +1,15 @@
+{
+  "name": "Hush",
+  "summary": "Free AGPL-3.0 local secrets vault with CLI, TUI, and stdio MCP server; grants coding agents scoped, audited access with your approval.",
+  "tags": [
+    "mcp-server",
+    "secrets",
+    "security",
+    "open-source"
+  ],
+  "url": "https://github.com/wave3k/hush",
+  "plugs_into": "The agent's MCP servers (stdio) and CLI secret injection via hush exec",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

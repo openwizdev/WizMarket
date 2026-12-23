@@ -1,0 +1,22 @@
+{
+  "name": "Lunal",
+  "summary": "Open-source cloud runner for 13+ coding agents across 22 sandboxes on your own subscriptions; self-host launch deal $4.99 (90% off $49.99).",
+  "tags": [
+    "harness",
+    "sandbox",
+    "cloud-agents",
+    "open-source",
+    "deal"
+  ],
+  "url": "https://lunal.cloud",
+  "plugs_into": "OpenWiz coding-agent fleets via Claude Code, Codex, Gemini, and ACP Registry agents",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/lunal-cloud/lunal"
+    }
+  ],
+  "status": "listed"
+}
