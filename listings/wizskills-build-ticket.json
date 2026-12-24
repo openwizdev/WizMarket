@@ -6,13 +6,13 @@
     "wizskills",
     "building"
   ],
-  "url": "https://github.com/openwizdev/WizSkills/tree/v0.5.0/skills/build-ticket",
+  "url": "https://github.com/openwizdev/WizSkills/tree/v0.7.0/skills/build-ticket",
   "plugs_into": "The skills an OpenWiz agent runs",
   "publisher": "openwizdev",
   "stage": "available",
   "status": "verified",
   "proof": {
-    "source": "openwizdev/WizSkills@cf2abfe13020661b47c47adb71afa993caaf16bf",
+    "source": "openwizdev/WizSkills@3550755c983e6d6b6c7d05099099713e774ca200",
     "check": "python3 -I skills/build-ticket/scripts/test_ticket.py"
   }
 }

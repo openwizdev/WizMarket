@@ -901,8 +901,8 @@ class Workflow(Temp):
         self.assertIn("skill-check", steps)
 
 
-RELEASE = "v0.5.0"
-RELEASE_COMMIT = "cf2abfe13020661b47c47adb71afa993caaf16bf"
+RELEASE = "v0.7.0"
+RELEASE_COMMIT = "3550755c983e6d6b6c7d05099099713e774ca200"
 MERGED_NOTE = {
     "0.1.1": "Merged for 0.1.1 and not in a release yet.",
     "0.1.2": "Merged for 0.1.2 and not in a release yet.",
@@ -943,7 +943,7 @@ class CurrentRelease(unittest.TestCase):
                 self.assertEqual(data["links"][0]["url"], pull)
                 self.assertIn(pull.rsplit("/", 1)[-1], data["links"][0]["label"])
 
-    def test_wizskills_listings_pin_release_v0_5_0(self):
+    def test_wizskills_listings_pin_the_current_release(self):
         for name in VERIFIED_SKILLS:
             with self.subTest(name):
                 data = listing(f"wizskills-{name}")
