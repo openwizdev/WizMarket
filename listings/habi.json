@@ -1,0 +1,15 @@
+{
+  "name": "Habi",
+  "summary": "Free open-source terminal orchestrator for Claude Code, Codex, OpenCode, Gemini CLI, and Pi with command review and task delegation.",
+  "tags": [
+    "harness",
+    "cli",
+    "orchestrator",
+    "open-source"
+  ],
+  "url": "https://habicli.cc",
+  "plugs_into": "OpenWiz developer terminals alongside Claude Code, Codex, OpenCode, Gemini CLI, and Pi",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
