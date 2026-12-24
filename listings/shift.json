@@ -1,0 +1,21 @@
+{
+  "name": "Shift",
+  "summary": "Free MIT coding-agent harness (CLI + MCP) that runs competing patches in parallel Git worktrees with independent test checks.",
+  "tags": [
+    "harness",
+    "mcp-server",
+    "cli",
+    "open-source"
+  ],
+  "url": "https://github.com/chen9965/shift",
+  "plugs_into": "OpenWiz coding-agent fleets via CLI or MCP server for parallel patch competition and independent verification",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "v0.4.0 release",
+      "url": "https://github.com/chen9965/shift/releases/tag/v0.4.0"
+    }
+  ],
+  "status": "listed"
+}

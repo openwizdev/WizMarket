@@ -1,0 +1,21 @@
+{
+  "name": "Inception Mercury API (100M Free Tokens)",
+  "summary": "100 million free API tokens and 10x higher free-tier rate limits for every new Inception API key on Mercury diffusion LLMs.",
+  "tags": [
+    "inference",
+    "driver",
+    "deal",
+    "free-tier"
+  ],
+  "url": "https://www.inceptionlabs.ai/blog/mercury-2-10x-free-tokens",
+  "plugs_into": "OpenWiz coding-agent subagents and multi-agent workflows via the Inception API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Inception Labs",
+      "url": "https://www.inceptionlabs.ai"
+    }
+  ],
+  "status": "listed"
+}

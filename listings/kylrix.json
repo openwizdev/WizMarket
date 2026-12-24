@@ -1,0 +1,21 @@
+{
+  "name": "Kylrix",
+  "summary": "Free self-hostable (AGPL-3.0) MCP server and CLI giving coding agents zero-exposure secrets and local-first persistent memory.",
+  "tags": [
+    "mcp-server",
+    "memory",
+    "secrets",
+    "open-source"
+  ],
+  "url": "https://kylrix.tech",
+  "plugs_into": "OpenWiz agent MCP servers and local CLI harnesses for zero-exposure secrets and persistent memory",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Hosted MCP endpoint",
+      "url": "https://kylrix.tech/mcp"
+    }
+  ],
+  "status": "listed"
+}

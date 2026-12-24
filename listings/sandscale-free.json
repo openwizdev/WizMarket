@@ -1,0 +1,21 @@
+{
+  "name": "Sandscale Free Plan",
+  "summary": "$0/mo agent sandbox plan with 100 awake vCPU-hours/mo (paused time free), up to 3 concurrent boxes, and 5 GB storage.",
+  "tags": [
+    "sandbox",
+    "infra",
+    "deal",
+    "free-tier"
+  ],
+  "url": "https://docs.sandscale.dev/reference/plans",
+  "plugs_into": "Isolated cloud sandboxes for OpenWiz coding-agent runs and test execution",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Awake-time billing overview",
+      "url": "https://sandscale.dev/blog/awake-time-billing-agent-sandboxes"
+    }
+  ],
+  "status": "listed"
+}
