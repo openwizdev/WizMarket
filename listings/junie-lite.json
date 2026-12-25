@@ -1,0 +1,16 @@
+{
+  "name": "JetBrains Junie Lite",
+  "summary": "Free, non-expiring baseline tier for JetBrains Junie CLI and Air (currently OpenAI GPT-6 Luna, model subject to change), no card.",
+  "tags": [
+    "cli",
+    "coding-agent",
+    "deal",
+    "free-tier"
+  ],
+  "url": "https://junie.jetbrains.com/docs/junie-lite.html",
+  "plugs_into": "Zero-cost baseline coding-agent tier for OpenWiz Junie CLI runs",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "Free JetBrains account in Junie CLI or Air; no credit card required.",
+  "status": "listed"
+}

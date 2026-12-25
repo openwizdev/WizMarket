@@ -1,0 +1,21 @@
+{
+  "name": "Lelu",
+  "summary": "MIT open-source local MCP policy, approval, and audit guard (no account) blocking destructive commands and secret leaks from agents.",
+  "tags": [
+    "mcp-server",
+    "security",
+    "policy",
+    "open-source"
+  ],
+  "url": "https://github.com/Lelu-ai/lelu",
+  "plugs_into": "Local MCP policy and approval guard in front of OpenWiz coding agents",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "MCP integration docs",
+      "url": "https://lelu-ai.com/docs/integrations/mcp"
+    }
+  ],
+  "status": "listed"
+}

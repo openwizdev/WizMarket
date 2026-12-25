@@ -1,0 +1,16 @@
+{
+  "name": "Google Labs Stitch Skills",
+  "summary": "Apache-2.0 Agent Skills library for Google Stitch MCP (design-to-code), compatible with Claude Code, Codex, Cursor, and OpenCode.",
+  "tags": [
+    "skill",
+    "mcp-server",
+    "design",
+    "open-source"
+  ],
+  "url": "https://github.com/google-labs-code/stitch-skills",
+  "plugs_into": "Agent Skills and Google Stitch MCP server for OpenWiz UI coding runs",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "Google Stitch API key or Google Cloud OAuth for stitch.googleapis.com/mcp.",
+  "status": "listed"
+}

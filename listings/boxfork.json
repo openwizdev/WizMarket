@@ -1,0 +1,15 @@
+{
+  "name": "boxfork",
+  "summary": "Apache-2.0 self-hosted CPU and GPU agent sandboxes with snapshot and fork on your own machine; free local alternative to E2B and Modal.",
+  "tags": [
+    "sandbox",
+    "infra",
+    "self-hosted",
+    "open-source"
+  ],
+  "url": "https://github.com/mvplab-ai/boxfork",
+  "plugs_into": "Self-hosted snapshot/fork sandboxes for OpenWiz local agent fleets",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

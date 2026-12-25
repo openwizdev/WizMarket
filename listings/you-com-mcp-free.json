@@ -1,0 +1,21 @@
+{
+  "name": "You.com Search API & Free MCP Server",
+  "summary": "Keyless hosted MCP server (100 queries/day free) plus $100 free Web Search API credits ($10 signup + $90 verified, no card, 90d expiry).",
+  "tags": [
+    "mcp-server",
+    "search",
+    "deal",
+    "free-tier"
+  ],
+  "url": "https://docs.you.com/developer-resources/mcp-server",
+  "plugs_into": "MCP web search and page extraction tools for OpenWiz coding agents",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Billing and $100 free credits",
+      "url": "https://docs.you.com/administration/billing"
+    }
+  ],
+  "status": "listed"
+}
