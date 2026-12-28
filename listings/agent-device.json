@@ -1,0 +1,21 @@
+{
+  "name": "agent-device",
+  "summary": "Free MIT CLI, MCP server and Node API from Callstack that lets coding agents drive iOS, Android, web, TV and desktop apps.",
+  "tags": [
+    "mcp-server",
+    "cli",
+    "open-source",
+    "testing"
+  ],
+  "url": "https://github.com/callstack/agent-device",
+  "plugs_into": "The agent's MCP servers, for coding agents that test and verify apps on devices",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "npm package",
+      "url": "https://www.npmjs.com/package/agent-device"
+    }
+  ],
+  "status": "listed"
+}

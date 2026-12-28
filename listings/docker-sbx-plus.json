@@ -1,0 +1,21 @@
+{
+  "name": "Docker sbx+ cloud sandboxes",
+  "summary": "Limited-time $20/mo: one 24/7 cloud microVM sandbox, $30/mo of open-model inference, and a one-time $250 compute credit.",
+  "tags": [
+    "sandbox",
+    "harness",
+    "deal",
+    "cloud"
+  ],
+  "url": "https://www.docker.com/c/sbx-promo/",
+  "plugs_into": "Isolated cloud microVMs for running OpenWiz fleet agents such as Claude Code with sbx",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Docker Agentic Platform",
+      "url": "https://www.docker.com/products/docker-agentic-platform/"
+    }
+  ],
+  "status": "listed"
+}

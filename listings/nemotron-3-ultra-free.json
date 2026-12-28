@@ -1,0 +1,15 @@
+{
+  "name": "NVIDIA Nemotron 3 Ultra (free on OpenRouter)",
+  "summary": "Open 550B MoE (55B active) reasoning model with 1M context, $0 in and out on OpenRouter; built for coding and orchestration agents.",
+  "tags": [
+    "driver",
+    "model",
+    "free-tier",
+    "open-weights"
+  ],
+  "url": "https://openrouter.ai/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "plugs_into": "Free orchestration or coding model for OpenWiz agents via the OpenRouter API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
