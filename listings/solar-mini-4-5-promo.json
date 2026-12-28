@@ -1,0 +1,15 @@
+{
+  "name": "Upstage Solar Mini 4.5 (70% off promo)",
+  "summary": "Compact agentic LLM at a promo $0.03 in / $0.12 out per 1M tokens until Jan 7, 2027, 70% off its $0.10 / $0.40 list price.",
+  "tags": [
+    "driver",
+    "model",
+    "deal",
+    "price-cut"
+  ],
+  "url": "https://www.upstage.ai/pricing",
+  "plugs_into": "Cheap high-volume model for OpenWiz coding-agent subagents via the Upstage API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
