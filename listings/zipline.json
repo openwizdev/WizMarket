@@ -1,0 +1,14 @@
+{
+  "name": "Zipline",
+  "summary": "Hosted Linux runners for GitHub Actions, from 2 to 64 vCPU, with a new virtual machine for each job.",
+  "tags": [
+    "ci",
+    "github-actions",
+    "runners"
+  ],
+  "url": "https://zipline.fast",
+  "plugs_into": "Your repository's CI",
+  "publisher": "shmuelhizmi",
+  "stage": "available",
+  "status": "listed"
+}
