@@ -1,0 +1,21 @@
+{
+  "name": "Hyperset December Build Pass",
+  "summary": "Hyperset coding agent with runtime vision is free through Jan 3, 2027 with 100 hosted credits; no card, BYOK included, macOS only.",
+  "tags": [
+    "coding-agent",
+    "deal",
+    "free-tier",
+    "debugging"
+  ],
+  "url": "https://hypersetai.com/december",
+  "plugs_into": "A coding agent that verifies and debugs changes against a running app, next to OpenWiz fleet agents",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Hyperset",
+      "url": "https://hypersetai.com/"
+    }
+  ],
+  "status": "listed"
+}

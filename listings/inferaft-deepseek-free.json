@@ -1,0 +1,21 @@
+{
+  "name": "Inferaft free DeepSeek V4.1 Flash",
+  "summary": "Free 10M tokens/day of DeepSeek V4.1 Flash with Google sign-in, no card, through Jan 8 UTC; first 25,000 workspaces only.",
+  "tags": [
+    "model",
+    "deal",
+    "free-tier",
+    "api"
+  ],
+  "url": "https://inferaft.com/",
+  "plugs_into": "Free model API for OpenWiz coding agents such as Claude Code, Codex, OpenCode and Cline",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Pricing",
+      "url": "https://inferaft.com/pricing"
+    }
+  ],
+  "status": "listed"
+}

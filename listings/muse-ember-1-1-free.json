@@ -1,0 +1,15 @@
+{
+  "name": "Meta Muse Ember 1.1 (free on OpenRouter)",
+  "summary": "Meta's lightweight execution model for coding subtasks and agent work, $0 in and out on OpenRouter with a 1M-token context.",
+  "tags": [
+    "model",
+    "free-tier",
+    "coding",
+    "openrouter"
+  ],
+  "url": "https://openrouter.ai/meta/muse-ember-1.1:free",
+  "plugs_into": "Free high-volume subagent model for OpenWiz coding agents via the OpenRouter API",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
