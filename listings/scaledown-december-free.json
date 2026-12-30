@@ -1,0 +1,21 @@
+{
+  "name": "ScaleDown unlimited December",
+  "summary": "ScaleDown's tool-calling, compression, extraction and summarization APIs are free with no rate limits for December 2026.",
+  "tags": [
+    "api",
+    "deal",
+    "free-tier",
+    "context-compression"
+  ],
+  "url": "https://scaledown.ai/pricing",
+  "plugs_into": "Prompt and context compression and tool picking in front of fleet agents' main model",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "ScaleDown",
+      "url": "https://scaledown.ai/"
+    }
+  ],
+  "status": "listed"
+}

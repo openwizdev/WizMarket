@@ -1,0 +1,21 @@
+{
+  "name": "Fireworks Free Serverless Training",
+  "summary": "Fireworks fine-tuning and RL training is free, rollout sampling included: one free run per model at a time; needs SDK 1.2.43+.",
+  "tags": [
+    "training",
+    "deal",
+    "free-tier",
+    "fine-tuning"
+  ],
+  "url": "https://docs.fireworks.ai/fine-tuning/training-api/free-training",
+  "plugs_into": "Training custom models for OpenWiz fleet agents from their own runs",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Fireworks AI",
+      "url": "https://fireworks.ai/"
+    }
+  ],
+  "status": "listed"
+}
