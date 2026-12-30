@@ -1,0 +1,21 @@
+{
+  "name": "Nemotron 3.5 Lightning (free on OpenRouter)",
+  "summary": "NVIDIA's 30B MoE (3B active) agentic model is $0 in and out on OpenRouter, 1M context, 65K output; free-model rate limits apply.",
+  "tags": [
+    "model",
+    "deal",
+    "free-tier",
+    "openrouter"
+  ],
+  "url": "https://openrouter.ai/nvidia/nemotron-3.5-lightning:free",
+  "plugs_into": "Fleet agents that call models through an OpenRouter API key",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "Nemotron 3.5 Lightning (free) on OpenRouter",
+      "url": "https://openrouter.ai/nvidia/nemotron-3.5-lightning:free"
+    }
+  ],
+  "status": "listed"
+}
