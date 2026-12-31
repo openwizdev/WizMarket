@@ -1,0 +1,15 @@
+{
+  "name": "Antigravity Free Remote Agents",
+  "summary": "Antigravity's $0 plan includes Remote Agents, background agents, subagents and scheduled tasks on a weekly-refreshed quota.",
+  "tags": [
+    "deal",
+    "free-tier",
+    "coding-agent",
+    "remote-agents"
+  ],
+  "url": "https://antigravity.google/pricing",
+  "plugs_into": "Cloud coding agents an OpenWiz fleet can hand work to",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Claude Holiday 2x Usage",
+  "summary": "Claude Pro, Max, Ultra and Team usage counts half toward limits until Jan 3, 2027 4pm PT; older plans also get one limit reset.",
+  "tags": [
+    "deal",
+    "promo",
+    "claude-code"
+  ],
+  "url": "https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion",
+  "plugs_into": "OpenWiz builders running Claude Code on a Claude subscription",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "login": "your own Claude subscription login",
+  "status": "listed"
+}

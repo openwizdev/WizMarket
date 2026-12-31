@@ -1,0 +1,15 @@
+{
+  "name": "INTELLECT-4 (free)",
+  "summary": "Prime Intellect's 284B MoE agentic model is free ($0 in and out) on OpenRouter, with a 1M-token context and up to max reasoning.",
+  "tags": [
+    "model",
+    "free-tier",
+    "deal",
+    "agentic"
+  ],
+  "url": "https://openrouter.ai/prime-intellect/intellect-4:free",
+  "plugs_into": "A free long-running agent model for OpenWiz fleet agents through OpenRouter",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

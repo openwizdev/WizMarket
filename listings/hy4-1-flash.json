@@ -1,0 +1,15 @@
+{
+  "name": "Tencent Hy4.1 Flash",
+  "summary": "Open-weight multimodal reasoning model on OpenRouter at $0.035 in / $0.1405 out per 1M tokens (50% off), with 1M context.",
+  "tags": [
+    "model",
+    "deal",
+    "cheap-inference",
+    "open-weight"
+  ],
+  "url": "https://openrouter.ai/tencent/hy4.1-flash",
+  "plugs_into": "A very cheap high-volume coding and agent model for OpenWiz fleet agents through OpenRouter",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
