@@ -1,0 +1,25 @@
+{
+  "name": "Hindsight Flywheel",
+  "summary": "New MIT open source release (Dec 29): runs teams of Claude Code or Codex agents against a goal, learning from reviews of past work.",
+  "tags": [
+    "agent-teams",
+    "open-source",
+    "orchestration",
+    "memory"
+  ],
+  "url": "https://docs.hindsight.ai/flywheel/oss/",
+  "plugs_into": "Running OpenWiz fleets of Claude Code or Codex agents as goal-owning teams with shared memory",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "links": [
+    {
+      "label": "GitHub repository",
+      "url": "https://github.com/hindsightai/flywheel"
+    },
+    {
+      "label": "Launch post",
+      "url": "https://hindsight.ai/blog/introducing-flywheel"
+    }
+  ],
+  "status": "listed"
+}
