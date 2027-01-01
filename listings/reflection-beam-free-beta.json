@@ -1,0 +1,15 @@
+{
+  "name": "Reflection API Free Beta (Beam)",
+  "summary": "Reflection's API is a free public beta with a daily limit that resets each day; it serves Beam, Reflection's 501B open-weight model.",
+  "tags": [
+    "deal",
+    "free-tier",
+    "model-api",
+    "open-weights"
+  ],
+  "url": "https://reflection.ai/legal/beta-pricing-information",
+  "plugs_into": "A model endpoint the coding agents in an OpenWiz fleet can call",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
