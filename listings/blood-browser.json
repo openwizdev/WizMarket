@@ -1,0 +1,15 @@
+{
+  "name": "Blood Browser",
+  "summary": "Free MIT headless browser in one 26 MB file with no Chromium and a built-in MCP server, open-sourced Dec 27, 2026.",
+  "tags": [
+    "mcp-server",
+    "browser",
+    "open-source",
+    "free"
+  ],
+  "url": "https://github.com/context-dot-dev/blood-browser",
+  "plugs_into": "The agent's MCP servers, for browsing and scraping",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

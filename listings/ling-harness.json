@@ -1,0 +1,15 @@
+{
+  "name": "Ling-Harness",
+  "summary": "Ant Group inclusionAI's free MIT terminal coding agent for hours-long jobs, with output guards, compaction fidelity and verify loops.",
+  "tags": [
+    "coding-agent",
+    "open-source",
+    "free",
+    "long-horizon"
+  ],
+  "url": "https://github.com/inclusionAI/Ling-Harness",
+  "plugs_into": "A coding-agent CLI an OpenWiz fleet can run",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}

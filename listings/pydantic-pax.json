@@ -1,0 +1,15 @@
+{
+  "name": "Pax 1.0",
+  "summary": "Pydantic's free open-source terminal coding agent; sign in with a Copilot or ChatGPT/Codex subscription, no API key needed.",
+  "tags": [
+    "coding-agent",
+    "open-source",
+    "free",
+    "subscription-login"
+  ],
+  "url": "https://pydantic.dev/articles/pax-harness-1-0",
+  "plugs_into": "A coding-agent CLI an OpenWiz fleet can run on subscriptions it already has",
+  "publisher": "openwizdev",
+  "stage": "available",
+  "status": "listed"
+}
